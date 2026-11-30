@@ -84,7 +84,7 @@ akasha/
     lib/                 frontmatter (strict YAML subset), schema, hashing, index, git helpers
   schema/
     note-types.toml      every note type, its folder, required fields (read with tomllib)
-  templates/             one Markdown template per note type
+  templates/             source.md, concept.md, entity.md with {{placeholders}}
   tests/                 pytest suite run against a fixture vault
 ```
 
@@ -111,7 +111,7 @@ vault/
   wiki/
     index.md              catalog of canonical pages
     log.md                one entry per operation, newest first
-    hot.md                short summary of recent context
+    hot.md                generated: counts, sources waiting, recent log entries and pages
     sources/              one page per ingested source
     concepts/             ideas and techniques, shared across all areas
     entities/             people, tools, organizations
@@ -154,7 +154,9 @@ Every change follows one path: a skill drafts a plan, `akashactl apply` validate
 4. `akashactl apply --dry-run` shows pages created, pages changed, index and log entries.
 5. I approve; `akashactl apply` writes, commits and refreshes `hot.md`.
 
-**Ask and save.** `/akasha:ask` is read-only, cites pages, and flags thin or contested evidence. `/akasha:save` turns a kept answer into a `question` page through the same plan path.
+**Ask and save.** `/akasha:ask` is read-only: it uses `akashactl search` (ranked keyword search with snippets), reads the top pages, cites them, and flags thin or contested evidence, labelling any general knowledge as not from the vault. `/akasha:save` turns a kept answer into a `question` page through the same plan path. Ingest and save are user-invoked only; ask is auto-invoked.
+
+**Ingest details.** `akashactl pending` lists captured files without a source page. `source-reader` runs in the foreground with only `Read` and the file path, and returns a JSON draft. Each source becomes one plan, written to a file outside the vault and dry-run before applying. `apply` checks that a source page's `raw` is a captured hash, that each raw file has one source page, and that every quote on a text source page appears verbatim in the raw file. `apply` also regenerates `wiki/hot.md`. See [ADR-0009](decisions/0009-knowledge-loop.md).
 
 **Write contract.** A plan is JSON. `akashactl` rejects plans that write outside `wiki/`, touch `personal/` or `.raw/`, fail the schema, or link to pages that won't exist.
 
@@ -210,13 +212,14 @@ Then `/akasha:setup` once.
 | `/akasha:setup` | Yes, after preview | Create or adopt a vault (`akashactl init`) |
 | `/akasha:capture` | `.raw/` only | Hash and store inbox files |
 | `/akasha:ingest` | Yes, after dry run | Turn raw sources into wiki pages |
-| `/akasha:ask` | No | Answer from the vault with citations |
+| `/akasha:ask` | No | Answer from the vault with citations (`akashactl search`) |
 | `/akasha:save` | Yes, after dry run | Keep an answer as a question page |
 | `/akasha:project` | Yes | `new`, `update`, `pause`, `close`, `list` |
 | `/akasha:course` | Yes, after dry run | Build or refresh a course summary and review |
 | `/akasha:brief` | No | Show recent context and active work |
 | `/akasha:lint` | No | Report dead links, orphans, bad frontmatter, stale summaries |
 | `akashactl undo` | Yes | Undo the last Akasha operation (repeat to step back) |
+| `akashactl pending` / `search` | No | List sources waiting for ingest / ranked keyword search over `wiki/` |
 | `akashactl recover` | Yes, after `--dry-run` | Clean up after an interrupted write and clear the stale lock |
 
 ## Risks, open decisions and non-goals

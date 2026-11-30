@@ -8,7 +8,9 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
 from . import frontmatter, gitops
-from .plan import WIKI, Plan, vault_files
+from .hot import HOT, render_hot
+from .pages import load_pages
+from .plan import WIKI, Plan
 from .vault import Vault, write_atomic, write_lock
 
 __all__ = ["ApplyError", "ApplyResult", "apply_plan", "render_index"]
@@ -58,18 +60,19 @@ def apply_plan(plan: Plan, vault: Vault, note_schema: dict, dry_run: bool = Fals
         result.files[change.path] = (change.old_content, change.content)
 
     pending = {c.path: c.content for c in plan.pages}
-    old_index = _read(vault.root / INDEX)
-    new_index = render_index(vault, note_schema, pending)
-    result.files[INDEX] = (old_index, new_index)
+    pages = load_pages(vault, pending)
+    result.files[INDEX] = (_read(vault.root / INDEX), render_index(vault, note_schema, pending))
 
     old_log = _read(vault.root / LOG)
     result.log_entry = _log_entry(plan, now)
-    result.files[LOG] = (old_log, _prepend_log(old_log or "", result.log_entry))
+    new_log = _prepend_log(old_log or "", result.log_entry)
+    result.files[LOG] = (old_log, new_log)
+    result.files[HOT] = (_read(vault.root / HOT), render_hot(vault, pages, new_log, note_schema, now))
 
     if dry_run:
         return result
 
-    for rel in (INDEX, LOG):
+    for rel in (INDEX, LOG, HOT):
         target = vault.root / rel
         if target.is_symlink() or (target.parent.exists() and target.parent.is_symlink()):
             raise ApplyError(f"{rel} or its folder is a symlink; refusing to write")
@@ -97,23 +100,12 @@ def apply_plan(plan: Plan, vault: Vault, note_schema: dict, dry_run: bool = Fals
 
 def render_index(vault: Vault, note_schema: dict, pending: dict[str, str] | None = None) -> str:
     """Catalog every generated, typed page under wiki/, grouped by type in schema order."""
-    pending = pending or {}
-    pages: dict[str, str] = {}
-    for rel in vault_files(vault):
-        if rel.startswith(f"{WIKI}/") and rel.endswith(".md"):
-            pages[rel] = _read(vault.root / rel) or ""
-    pages.update(pending)
-
     groups: dict[str, list[tuple[str, str]]] = {t: [] for t in note_schema["types"]}
-    for rel, text in pages.items():
-        try:
-            meta, _ = frontmatter.parse(text)
-        except frontmatter.FrontmatterError:
+    for page in load_pages(vault, pending):
+        if not page.generated or page.meta.get("type") not in groups:
             continue
-        if meta.get("generated") is not True or meta.get("type") not in groups:
-            continue
-        title = str(meta.get("title") or PurePosixPath(rel).stem).replace("|", "-").replace("]", ")")
-        groups[meta["type"]].append((title, rel[: -len(".md")]))
+        title = page.title.replace("|", "-").replace("]", ")")
+        groups[page.meta["type"]].append((title, page.link))
 
     out = ["# Index", "", INDEX_NOTE]
     for tname, entries in groups.items():

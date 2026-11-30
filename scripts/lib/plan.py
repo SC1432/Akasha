@@ -22,7 +22,7 @@ from .vault import Vault
 __all__ = ["PlanError", "Plan", "PageChange", "load_plan", "validate_plan", "sha256_file", "RESERVED", "WIKI"]
 
 WIKI = "wiki"
-RESERVED = {f"{WIKI}/index.md", f"{WIKI}/log.md", f"{WIKI}/hot.md", f"{WIKI}/now.md"}
+RESERVED = {f"{WIKI}/index.md", f"{WIKI}/log.md", f"{WIKI}/hot.md", f"{WIKI}/now.md"}  # written by akashactl
 RESERVED_OPERATIONS = {"capture", "undo"}
 OPERATION_RE = re.compile(r"[a-z][a-z0-9-]{0,39}")
 HASH_RE = re.compile(r"[0-9a-f]{64}")
@@ -32,6 +32,8 @@ LINK_RE = re.compile(r"!?\[\[([^\]\|#\n]*)(?:#[^\]\|\n]*)?(?:\|[^\]\n]*)?\]\]")
 FENCE_RE = re.compile(r"^(```|~~~).*?^\1", re.DOTALL | re.MULTILINE)
 INLINE_CODE_RE = re.compile(r"`[^`\n]*`")
 SKIP_DIRS = {".git", ".raw", ".akasha", ".obsidian", ".trash"}
+QUOTE_RE = re.compile(r'^[ \t]*>[ \t]*"(.+)"[ \t]*$', re.MULTILINE)
+QUOTE_CHECKED_KINDS = {"text", "html"}  # raw files whose text can be searched directly
 
 
 class PlanError(Exception):
@@ -114,6 +116,7 @@ def validate_plan(data: dict, vault: Vault, note_schema: dict) -> Plan:
 
     if not errors:
         errors.extend(_check_links(changes, vault))
+        errors.extend(_check_sources(changes, vault))
     if errors:
         raise PlanError(errors)
     return Plan(operation=operation, log=log, pages=changes)
@@ -252,6 +255,48 @@ def resolves(target: str, files_lower: set[str], names_lower: set[str]) -> bool:
         elif c in names_lower:
             return True
     return False
+
+
+def _check_sources(changes: list[PageChange], vault: Vault) -> list[str]:
+    """A source page must cite a captured raw file, and each raw file gets one source page."""
+    from .pages import ingested_hashes, load_manifest, load_pages
+
+    manifest = load_manifest(vault)
+    existing = ingested_hashes(load_pages(vault))
+    claimed: dict[str, str] = {}
+    errors = []
+    for change in changes:
+        meta, _ = frontmatter.parse(change.content)
+        if meta.get("type") != "source":
+            continue
+        raw = meta.get("raw")
+        if raw not in manifest:
+            errors.append(f"{change.path}: raw {raw!r} is not a captured file in .raw/manifest.json")
+            continue
+        owner = existing.get(raw)
+        if owner and owner != change.path:
+            errors.append(f"{change.path}: raw {raw[:12]} is already ingested as {owner}")
+        elif raw in claimed:
+            errors.append(f"{change.path}: raw {raw[:12]} is also used by {claimed[raw]} in this plan")
+        claimed[raw] = change.path
+        errors.extend(_check_quotes(change, manifest[raw], vault))
+    return errors
+
+
+def _normalise(text: str) -> str:
+    return " ".join(text.replace("\u201c", '"').replace("\u201d", '"').replace("\u2019", "'").split())
+
+
+def _check_quotes(change: PageChange, entry: dict, vault: Vault) -> list[str]:
+    """Every '> "quote"' on a source page must appear verbatim (ignoring whitespace) in its raw text file."""
+    if entry.get("kind") not in QUOTE_CHECKED_KINDS:
+        return []
+    try:
+        raw_text = _normalise((vault.root / entry["file"]).read_bytes().decode("utf-8", errors="replace"))
+    except OSError:
+        return [f"{change.path}: raw file {entry['file']} is missing, so its quotes can't be checked"]
+    missing = [q for q in QUOTE_RE.findall(change.content) if _normalise(q) not in raw_text]
+    return [f"{change.path}: quote not found verbatim in {entry['file']}: \"{q[:80]}\"" for q in missing]
 
 
 def _check_links(changes: list[PageChange], vault: Vault) -> list[str]:

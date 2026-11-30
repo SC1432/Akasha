@@ -14,7 +14,7 @@ from lib import undo as undo_mod
 from lib import vault as vault_mod
 
 WRAPPER = ROOT / "bin" / "akashactl"
-SETUP_FILES = [".gitignore", "akasha.json", "inbox/.gitkeep", "wiki/index.md", "wiki/log.md"]
+SETUP_FILES = [".gitignore", "akasha.json", "inbox/.gitkeep", "wiki/hot.md", "wiki/index.md", "wiki/log.md"]
 
 
 def run(*args, cwd=None):

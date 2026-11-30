@@ -13,7 +13,7 @@ flowchart TB
   P7["Phase 7 · Capture + automation"]
 ```
 
-**Current phase: 1 (in progress).**
+**Current phase: 2 (built; waiting on real use).** Phase 1's real-vault trial is still open and can run in the same sitting as Phase 2's 10-source trial.
 
 ## Phase 1 · Foundations (estimate: 1–2 weekends)
 
@@ -31,12 +31,12 @@ flowchart TB
 
 ## Phase 2 · Knowledge loop (estimate: 1–2 weeks)
 
-- [ ] `source-reader` agent: read-only tools, returns a draft with key points and verbatim quotes
-- [ ] Templates for `source`, `concept`, `entity`
-- [ ] `/akasha:ingest`: list unprocessed raw files, merge into existing concept pages, build plan, dry run, apply
-- [ ] `hot.md` refresh after every apply
-- [ ] `/akasha:ask`: keyword search over `wiki/`, answer with page links, flag thin or contested evidence
-- [ ] `/akasha:save`
+- [x] `source-reader` agent: read-only tools, returns a draft with key points and verbatim quotes ([ADR-0009](decisions/0009-knowledge-loop.md))
+- [x] Templates for `source`, `concept`, `entity` (`templates/`)
+- [x] `/akasha:ingest`: list unprocessed raw files, merge into existing concept pages, build plan, dry run, apply (`akashactl pending`; verbatim-quote check on text sources)
+- [x] `hot.md` refresh after every apply
+- [x] `/akasha:ask`: keyword search over `wiki/`, answer with page links, flag thin or contested evidence (`akashactl search`)
+- [x] `/akasha:save`
 - [ ] Ingest 10 real sources (articles, PDFs, pasted reel captions) and check the answers
 
 ## Phase 3 · Projects and session brief (estimate: 1 week)

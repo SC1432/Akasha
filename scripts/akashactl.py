@@ -1,7 +1,8 @@
 """akashactl: the only process that writes to an Akasha vault.
 
 Skills and agents produce write plans; this CLI validates and applies them.
-Implemented: `init`, `capture`, `apply`, `undo`, `recover`, and the read-only `validate` and `hash`.
+Implemented: `init`, `capture`, `apply`, `undo`, `recover`, and the read-only `pending`, `search`,
+`validate` and `hash`.
 `brief` and `lint` arrive per docs/roadmap.md.
 """
 
@@ -25,7 +26,9 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 
 from lib import apply as apply_mod  # noqa: E402
 from lib import capture, frontmatter, gitops, plan as plan_mod, schema, setup_vault, undo as undo_mod  # noqa: E402
+from lib import pages as pages_mod  # noqa: E402
 from lib import recover as recover_mod  # noqa: E402
+from lib import search as search_mod  # noqa: E402
 from lib import vault as vault_mod  # noqa: E402
 
 PLUGIN_ROOT = SCRIPTS_DIR.parent
@@ -214,6 +217,52 @@ def cmd_recover(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_pending(args: argparse.Namespace) -> int:
+    """List captured sources that have no source page yet (read-only)."""
+    try:
+        vault = vault_mod.open_vault(args.vault)
+    except vault_mod.VaultError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    manifest = pages_mod.load_manifest(vault)
+    done = pages_mod.ingested_hashes(pages_mod.load_pages(vault))
+    waiting = sorted((e for h, e in manifest.items() if h not in done), key=lambda e: (e.get("captured", ""), e["file"]))
+    if args.json:
+        print(json.dumps(waiting, indent=2, sort_keys=True))
+        return 0
+    for e in waiting:
+        extra = f"  fetch pending: {e.get('origin')}" if e.get("fetch") == "pending" else ""
+        print(f"{e['hash'][:12]}  {e.get('kind', 'other'):6}  {e.get('captured', '')}  {e['file']}  ({e.get('name', '')}){extra}")
+    print(f"{len(waiting)} waiting, {len(set(manifest) & set(done))} ingested")
+    return 0
+
+
+def cmd_search(args: argparse.Namespace) -> int:
+    """Ranked keyword search over wiki/ (read-only)."""
+    try:
+        vault = vault_mod.open_vault(args.vault)
+    except vault_mod.VaultError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    query = " ".join(args.query)
+    hits = search_mod.search(vault, query, limit=args.limit)
+    if args.json:
+        print(json.dumps({"query": query, "terms": search_mod.terms(query), "hits": [h.as_dict() for h in hits]},
+                         indent=2))
+        return 0
+    if not search_mod.terms(query):
+        print("no search terms left after dropping common words; try more specific words")
+        return 0
+    for h in hits:
+        kind = ", ".join(str(x) for x in (h.type, h.status) if x)
+        cites = f", {h.sources} source{'s' * (h.sources != 1)}" if h.type in ("concept", "entity") else ""
+        print(f"{h.score:3}  {h.path}  {h.title}" + (f" ({kind}{cites})" if kind else ""))
+        if h.snippet:
+            print(f"     {h.snippet}")
+    print(f"{len(hits)} result{'s' * (len(hits) != 1)} for: {' '.join(search_mod.terms(query))}")
+    return 0
+
+
 def cmd_hash(args: argparse.Namespace) -> int:
     """Print the sha256 of each file, for use as base_hash in an update."""
     status = 0
@@ -264,6 +313,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--vault", default=".", help="vault root (default: current directory)")
     p.add_argument("--dry-run", action="store_true", help="show what would be restored or deleted; write nothing")
     p.set_defaults(func=cmd_recover)
+
+    p = sub.add_parser("pending", help="list captured sources not yet ingested (read-only)")
+    p.add_argument("--vault", default=".", help="vault root (default: current directory)")
+    p.add_argument("--json", action="store_true", help="print manifest entries as JSON")
+    p.set_defaults(func=cmd_pending)
+
+    p = sub.add_parser("search", help="ranked keyword search over wiki/ (read-only)")
+    p.add_argument("query", nargs="+", help="words to search for")
+    p.add_argument("--vault", default=".", help="vault root (default: current directory)")
+    p.add_argument("--limit", type=int, default=10, help="maximum results (default 10)")
+    p.add_argument("--json", action="store_true", help="print results as JSON")
+    p.set_defaults(func=cmd_search)
 
     p = sub.add_parser("hash", help="print sha256 of files (the base_hash for an update)")
     p.add_argument("paths", nargs="+")
