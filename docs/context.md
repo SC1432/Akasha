@@ -51,12 +51,15 @@ Full design: `docs/design.md`. Roadmap with task checklists: `docs/roadmap.md`. 
 - Every skill/agent Claude can invoke on its own costs context on every turn (name + description), so keep descriptions to one line and make rarely used skills user-invoked only. Measured: about 40 always-on tokens per skill or agent, even with `disable-model-invocation` (presumably the `/` menu entry); the whole plugin is about 195.
 - Subagents (https://code.claude.com/docs/en/sub-agents, read 2026-11-30): `tools` is an exact allowlist; plugin agents ignore `hooks`, `mcpServers` and `permissionMode`; background subagents lose most tools, so call `source-reader` in the foreground; a subagent starts with a fresh context (only its prompt and CLAUDE.md) and returns its final reply; there is no per-path restriction on Read.
 - Headless testing works in the cloud container: `claude -p --plugin-dir <repo> --allowedTools "Bash(akashactl *)" Read Agent "/akasha:ask ..."`; `-c` continues the last conversation, as in ask then save. In that sandbox a multi-line heredoc was blocked, so skills pass plans as a file outside the vault.
+- **SessionStart hook stdout reaches Claude's context** (verified 2026-11-30, docs + live probe). https://code.claude.com/docs/en/hooks-guide: "Claude Code adds plain text your command writes to stdout to Claude's context."
+  - **Live probe:** a throwaway plugin's `hooks/hooks.json` ran a SessionStart command; under `claude -p`, Claude quoted the output after the prefix `SessionStart:startup hook success:`. The hook gets JSON on stdin with `source` (`startup`, `resume`, `clear`, `compact`, `fork`) and `cwd` equal to `CLAUDE_PROJECT_DIR`. `CLAUDE_PLUGIN_ROOT` is exported to hook commands.
+  - **Size limit:** 11.8 KB of output was truncated to a 2 KB preview, and the rest went to a file Claude didn't read. **Keep `akashactl brief` well under 10,000 characters (target ≤ 4,000), most important lines first.**
+  - Default timeout for command hooks is 600 s. A failing hook doesn't stop the session.
 - Cloud sessions (claude.ai/code) do not load local plugins; vault work happens in local Claude Code.
 - claude-obsidian does no PDF/EPUB text extraction and needs a separate runner for web/YouTube; capture is a separate problem from organizing.
 
 ## Not yet verified (check docs before relying on them)
 
-- That **SessionStart hook stdout is injected into the session context** (the session brief depends on it). Read the current hooks docs before building Phase 3.
 - `marketplace.json` schema details (Phase 6).
 
 ## Schema and frontmatter formats (resolved, ADR-0004)
@@ -80,7 +83,7 @@ The schema is `schema/note-types.toml`, read with `tomllib`. Frontmatter goes th
 ## Next steps
 
 1. On the Mac, in one sitting: copy the real vault, run `claude --plugin-dir <akasha checkout>` in the copy, run `/akasha:setup` (Phase 1's last item). Then drop 10 real sources into `inbox/` (articles, PDFs, pasted reel captions), run `/akasha:ingest`, and ask questions with `/akasha:ask` (Phase 2's gate). Log friction in the devlog.
-2. Phase 3 only after that gate: read the hooks docs first (SessionStart stdout injection is still unverified).
+2. Phase 3 only after that gate (Cheneral chose "trial first" on 2026-11-30). SessionStart injection is verified; the brief must stay under 10,000 characters.
 3. End the session per `CLAUDE.md`: devlog entry, tick roadmap, commit and push.
 
 ## Later-phase notes worth keeping

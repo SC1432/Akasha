@@ -44,7 +44,7 @@ flowchart TB
 - [ ] `project` note type and template
 - [ ] `/akasha:project` with `new`, `update`, `pause`, `close`, `list`
 - [ ] `now.md` generation: active projects by last touched, 14-day stale flag
-- [ ] `akashactl brief` and the SessionStart entry in `hooks/hooks.json`
+- [ ] `akashactl brief` and the SessionStart entry in `hooks/hooks.json` (verified 2026-11-30: plain stdout is injected; output over 10,000 characters is cut to a 2 KB preview, so keep the brief ≤ 4,000 characters, most important first)
 - [ ] Create pages for current projects, including one for Akasha itself
 - [ ] Two weeks of daily use; log friction on the Akasha project page
 
