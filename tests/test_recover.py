@@ -71,7 +71,7 @@ def test_recover_interrupted_apply(fixture_vault, when):
     result = rec.recover(vault_mod.open_vault(fixture_vault))
     assert result.operation == "ingest"
     assert result.deleted == ["wiki/concepts/active-recall.md"]
-    assert sorted(result.restored) == ["wiki/concepts/spaced-repetition.md", "wiki/index.md", "wiki/log.md"]
+    assert sorted(result.restored) == ["wiki/concepts/spaced-repetition.md", "wiki/hot.md", "wiki/index.md", "wiki/log.md"]
     assert clean_state(fixture_vault) == before
     assert git(fixture_vault, "status", "--porcelain") == ""
     assert not (fixture_vault / ".akasha/lock").exists()

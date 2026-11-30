@@ -48,7 +48,9 @@ Full design: `docs/design.md`. Roadmap with task checklists: `docs/roadmap.md`. 
 - Skill frontmatter: `disable-model-invocation: true` makes a skill user-invoked only (`/name`); `user-invocable: false` is the opposite. `argument-hint`, `allowed-tools`, `$ARGUMENTS` / `$0` substitution. Source: https://code.claude.com/docs/en/skills.
 - `claude plugin validate <dir>` checks the manifest and layout; `claude --plugin-dir <dir> plugin details akasha` shows the component inventory and always-on token cost. The `claude` CLI exists in cloud containers, so both run in CI-style tests. Publishing to the plugin directory requires a `LICENSE` file or `license` in `plugin.json` (Phase 6).
 - Distribution: a repo with `.claude-plugin/marketplace.json`; install via `claude plugin marketplace add <owner>/<repo>` then `claude plugin install <plugin>@<marketplace>`.
-- Every skill/agent Claude can invoke on its own costs context on every turn (name + description), so keep descriptions to one line and make rarely used skills user-invoked only.
+- Every skill/agent Claude can invoke on its own costs context on every turn (name + description), so keep descriptions to one line and make rarely used skills user-invoked only. Measured: about 40 always-on tokens per skill or agent, even with `disable-model-invocation` (presumably the `/` menu entry); the whole plugin is about 195.
+- Subagents (https://code.claude.com/docs/en/sub-agents, read 2026-11-30): `tools` is an exact allowlist; plugin agents ignore `hooks`, `mcpServers` and `permissionMode`; background subagents lose most tools, so call `source-reader` in the foreground; a subagent starts with a fresh context (only its prompt and CLAUDE.md) and returns its final reply; there is no per-path restriction on Read.
+- Headless testing works in the cloud container: `claude -p --plugin-dir <repo> --allowedTools "Bash(akashactl *)" Read Agent "/akasha:ask ..."`; `-c` continues the last conversation, as in ask then save. In that sandbox a multi-line heredoc was blocked, so skills pass plans as a file outside the vault.
 - Cloud sessions (claude.ai/code) do not load local plugins; vault work happens in local Claude Code.
 - claude-obsidian does no PDF/EPUB text extraction and needs a separate runner for web/YouTube; capture is a separate problem from organizing.
 
@@ -61,11 +63,12 @@ Full design: `docs/design.md`. Roadmap with task checklists: `docs/roadmap.md`. 
 
 The schema is `schema/note-types.toml`, read with `tomllib`. Frontmatter goes through `scripts/lib/frontmatter.py`, a stdlib parser and emitter for a strict YAML subset (flat mapping; strings, ints, bools, null, lists of those). It raises `FrontmatterError` with a line number on anything else rather than guessing. `scripts/lib/schema.py` validates a page's frontmatter and path against the schema. Both were cross-checked against PyYAML: no mismatches over 20,000 random scalars and 12,174 accepted flow lists. PyYAML is not a dependency; it was only used for that check.
 
-## Current state (2026-11-25)
+## Current state (2026-11-30)
 
-- Repo: https://github.com/SC1432/Akasha (private, default branch `main`). Docs (`README.md`, `CLAUDE.md`, `docs/design.md`, `docs/roadmap.md`, `docs/decisions/0000–0008`, `devlog/`) plus `schema/note-types.toml`, `.claude-plugin/plugin.json`, `bin/akashactl`, `scripts/akashactl.py` (`init`, `capture`, `apply`, `undo`, `recover`, read-only `validate` and `hash`), `scripts/lib/{frontmatter,schema,vault,gitops,capture,plan,apply,undo,setup_vault,recover}.py`, `skills/setup/SKILL.md`, `tests/` with the fixture vault in `tests/fixtures/vault/` (305 passing, `python3 -m pytest`) and `pyproject.toml` (pytest config only, no runtime dependencies).
+- Repo: https://github.com/SC1432/Akasha (private, default branch `main`). Docs (`README.md`, `CLAUDE.md`, `docs/design.md`, `docs/roadmap.md`, `docs/decisions/0000–0009`, `devlog/`) plus `schema/note-types.toml`, `.claude-plugin/plugin.json`, `bin/akashactl`, `scripts/akashactl.py` (`init`, `capture`, `apply`, `undo`, `recover`, read-only `pending`, `search`, `validate`, `hash`), `scripts/lib/{frontmatter,schema,vault,gitops,capture,plan,apply,undo,setup_vault,recover,pages,search,hot}.py`, `skills/{setup,ingest,ask,save}/SKILL.md`, `agents/source-reader.md`, `templates/{source,concept,entity}.md`, `tests/` with the fixture vault in `tests/fixtures/vault/` (340 passing, `python3 -m pytest`) and `pyproject.toml` (pytest config only, no runtime dependencies).
 - A design doc also exists as a claude.ai artifact ("Akasha: Personal AI Assistant Plugin for Claude Code", https://claude.ai/artifact/UfVbKLAz7CaYgrhs3xSHZx). The repo's `docs/design.md` is now the source of truth; the artifact is not kept in sync.
-- **Phase 1 in progress.** Done: everything except the last item. That is: ADR-0004 and its code; plugin scaffold; fixture vault; `akashactl capture`, `apply` (+ `--dry-run`/`--diff`), `undo` (ADR-0005); `akashactl init` + `/akasha:setup` (ADR-0006; git size limit default 5 MB), `--git-dir` for cloud-synced vaults (ADR-0007); `akashactl recover` for interrupted writes (ADR-0008). Last Phase 1 item: the trial with `claude --plugin-dir` on a copy of the real vault, which needs Cheneral's Mac. The setup skill's conversational flow has not been run by Claude yet; only `akashactl init` is tested.
+- **Phase 2 built** (ADR-0009): `source-reader`, templates, `/akasha:ingest`, generated `hot.md`, `/akasha:ask`, `/akasha:save`. Each was run for real with headless `claude -p` on a fixture-vault copy (see devlog 2026-11-30). Remaining Phase 2 item: ingest 10 real sources on the Mac and check the answers.
+- **Phase 1:** done except the last item. That is: ADR-0004 and its code; plugin scaffold; fixture vault; `akashactl capture`, `apply` (+ `--dry-run`/`--diff`), `undo` (ADR-0005); `akashactl init` + `/akasha:setup` (ADR-0006; git size limit default 5 MB), `--git-dir` for cloud-synced vaults (ADR-0007); `akashactl recover` for interrupted writes (ADR-0008). Last Phase 1 item: the trial with `claude --plugin-dir` on a copy of the real vault, which needs Cheneral's Mac. The setup skill's conversational flow has not been run by Claude yet; only `akashactl init` is tested.
 
 ## Open decisions (ask Cheneral when they block work)
 
@@ -76,8 +79,8 @@ The schema is `schema/note-types.toml`, read with `tomllib`. Frontmatter goes th
 
 ## Next steps
 
-1. On the Mac: copy the real vault, run `claude --plugin-dir <akasha checkout>` in the copy, run `/akasha:setup`, then try `akashactl capture`. Log any friction in the devlog.
-2. Then Phase 2 (knowledge loop): `source-reader` agent, templates, `/akasha:ingest`, `hot.md`, `/akasha:ask`, `/akasha:save`.
+1. On the Mac, in one sitting: copy the real vault, run `claude --plugin-dir <akasha checkout>` in the copy, run `/akasha:setup` (Phase 1's last item). Then drop 10 real sources into `inbox/` (articles, PDFs, pasted reel captions), run `/akasha:ingest`, and ask questions with `/akasha:ask` (Phase 2's gate). Log friction in the devlog.
+2. Phase 3 only after that gate: read the hooks docs first (SessionStart stdout injection is still unverified).
 3. End the session per `CLAUDE.md`: devlog entry, tick roadmap, commit and push.
 
 ## Later-phase notes worth keeping

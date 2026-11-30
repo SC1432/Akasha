@@ -14,6 +14,7 @@ from pathlib import Path, PurePosixPath
 
 from . import gitops
 from .apply import INDEX, INDEX_NOTE, LOG
+from .hot import HOT, HOT_NOTE
 from .vault import CONFIG, write_atomic
 
 __all__ = ["InitError", "InitPlan", "plan_init", "run_init", "DEFAULT_RAW_GIT_MAX_MB"]
@@ -170,6 +171,7 @@ def plan_init(root: Path | str, personal: list[str] | None = None,
         INBOX_KEEP: "",
         INDEX: f"# Index\n\n{INDEX_NOTE}\n",
         LOG: "# Log\n",
+        HOT: f"# Hot\n\n{HOT_NOTE}\n\nNothing yet: capture something into inbox/ and run /akasha:ingest.\n",
         CONFIG: json.dumps(config, indent=2) + "\n",
     }
     if (root / INBOX_KEEP).exists():

@@ -162,7 +162,7 @@ def test_apply_writes_pages_index_log_and_one_commit(ctx):
     assert message.startswith("akasha: ingest: Added active recall")
     assert "Akasha-Operation: ingest" in message
     assert sorted(git(vault, "show", "--name-only", "--format=", "HEAD").split()) == sorted(
-        ["wiki/concepts/active-recall.md", "wiki/concepts/spaced-repetition.md", "wiki/index.md", "wiki/log.md"]
+        ["wiki/concepts/active-recall.md", "wiki/concepts/spaced-repetition.md", "wiki/hot.md", "wiki/index.md", "wiki/log.md"]
     )
     assert result.commit == git(vault, "rev-parse", "HEAD").strip()
     assert git(vault, "status", "--porcelain") == ""
@@ -416,7 +416,7 @@ def test_undo_dry_run(ctx):
     before = snapshot(vault)
     result = undo_mod.undo(ctx[1], dry_run=True)
     assert result.commit is None and snapshot(vault) == before
-    assert sorted(result.restored) == ["wiki/concepts/spaced-repetition.md", "wiki/index.md", "wiki/log.md"]
+    assert sorted(result.restored) == ["wiki/concepts/spaced-repetition.md", "wiki/hot.md", "wiki/index.md", "wiki/log.md"]
     assert result.deleted == ["wiki/concepts/active-recall.md"]
 
 
