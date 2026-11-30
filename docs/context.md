@@ -82,7 +82,7 @@ The schema is `schema/note-types.toml`, read with `tomllib`. Frontmatter goes th
 
 ## Next steps
 
-1. On the Mac, in one sitting: copy the real vault, run `claude --plugin-dir <akasha checkout>` in the copy, run `/akasha:setup` (Phase 1's last item). Then drop 10 real sources into `inbox/` (articles, PDFs, pasted reel captions), run `/akasha:ingest`, and ask questions with `/akasha:ask` (Phase 2's gate). Log friction in the devlog.
+1. On the Mac, in one sitting, following `docs/trial-checklist.md`: copy the real vault, run `claude --plugin-dir <akasha checkout>` in the copy, run `/akasha:setup` (Phase 1's last item). Then drop 10 real sources into `inbox/` (articles, PDFs, pasted reel captions), run `/akasha:ingest`, and ask questions with `/akasha:ask` (Phase 2's gate). Log friction in the devlog.
 2. Phase 3 only after that gate (Cheneral chose "trial first" on 2026-11-30). SessionStart injection is verified; the brief must stay under 10,000 characters.
 3. End the session per `CLAUDE.md`: devlog entry, tick roadmap, commit and push.
 

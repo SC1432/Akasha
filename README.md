@@ -15,6 +15,7 @@ The name comes from *akasha* (Sanskrit ākāśa, "aether" or "sky"), the root of
 | `docs/context.md` | Handoff context for Claude Code: preferences, decisions, state, next steps |
 | `docs/design.md` | What the tool does, how it is built, how to use it |
 | `docs/roadmap.md` | Seven phases, their gates and task checklists |
+| `docs/trial-checklist.md` | Step-by-step trial on a copy of the real vault (Phase 1 and 2 gates) |
 | `docs/decisions/` | Architecture decision records (ADRs), one per decision |
 | `devlog/` | Dated build log, one file per working session |
 | `CLAUDE.md` | Rules for Claude Code sessions in this repo, including keeping the devlog current |

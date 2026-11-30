@@ -13,7 +13,7 @@ flowchart TB
   P7["Phase 7 · Capture + automation"]
 ```
 
-**Current phase: 2 (built; waiting on real use).** Phase 1's real-vault trial is still open and can run in the same sitting as Phase 2's 10-source trial.
+**Current phase: 2 (built; waiting on real use).** Phase 1's real-vault trial is still open and can run in the same sitting as Phase 2's 10-source trial: see [trial-checklist.md](trial-checklist.md).
 
 ## Phase 1 · Foundations (estimate: 1–2 weekends)
 
