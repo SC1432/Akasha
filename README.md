@@ -1,45 +1,111 @@
 # Akasha
 
-A Claude Code plugin that turns an Obsidian vault into a personal assistant: one agent that keeps a linked wiki of everything I capture, tracks what I'm working on, and turns school notes into study material.
+A Claude Code plugin that turns an Obsidian vault into a personal assistant. Drop in what you save (articles, PDFs, reel captions, screenshots), and Akasha turns it into a linked wiki with real quotes. It also tracks your projects, turns your course notes into active-recall review, and starts every Claude session with a brief of what you're working on.
 
-It follows the inbox → raw → wiki pattern from [claude-obsidian](https://github.com/AgriciDaniel/claude-obsidian), rebuilt smaller so every part is understood and owned.
+It follows the inbox → raw → wiki pattern from [claude-obsidian](https://github.com/AgriciDaniel/claude-obsidian) (MIT), rebuilt smaller so every part is understood and owned.
 
-> Status: **Phases 1–5 built** (knowledge loop, projects and session brief, course summaries, vault health); later phases in progress on the development branch. Real-vault trials are still to do on the Mac.
+> Status: **0.1.0, built through Phase 7 on the development branch.** Real-vault trials are still to do; see [docs/trial-checklist.md](docs/trial-checklist.md).
 
-The name comes from *akasha* (Sanskrit ākāśa, "aether" or "sky"), the root of the Akashic records: the idea of a complete record of everything ever thought or learned.
+The name comes from *akasha* (Sanskrit ākāśa, "aether" or "sky"), the root of the Akashic records: a complete record of everything ever thought or learned.
+
+## Install
+
+Requirements:
+- Claude Code
+- Python 3.11 or newer (`python3 --version`; on macOS, `brew install python`)
+- git
+
+Akasha needs no other packages. The optional capture fetchers in Phase 7 use `yt-dlp` and `trafilatura` when they're installed.
+
+The repo is private, so git must be able to reach it. `gh auth login` is enough. Add the marketplace:
+
+```bash
+claude plugin marketplace add SC1432/Akasha
+```
+
+Then install the plugin:
+
+```bash
+claude plugin install akasha@akasha
+```
+
+Or do both in one step (Claude Code 2.1.292 or later):
+
+```bash
+claude plugin install akasha --marketplace SC1432/Akasha
+```
+
+Update later with `claude plugin update akasha@akasha`, then run `/reload-plugins` in an open session.
+
+For development, load a checkout without installing:
+
+```bash
+claude --plugin-dir ~/code/akasha
+```
+
+## Quick start
+
+1. Open Claude Code in your vault folder, or in a new empty folder, and run `/akasha:setup`. It previews everything first, asks which folders hold your own notes (Akasha never writes to them), and commits only its own files.
+2. Drop a few files into `inbox/` and run `/akasha:ingest`. Each source becomes a source page plus concept and entity pages. You see a dry run first and approve it; `akashactl undo` takes it back.
+3. Ask: "what did I save about spaced repetition?" `/akasha:ask` answers from the wiki with links, and says when the evidence is thin.
+4. Log work: "finished the parser for Akasha". `/akasha:project` keeps a dated log and next actions, and the session brief shows them every time you open Claude Code in the vault.
+
+## Commands
+
+| Command | Writes? | What it does |
+| --- | --- | --- |
+| `/akasha:setup [folder]` | Yes, after preview | Create a vault or adopt an existing Obsidian vault in place |
+| `/akasha:ingest [n \| hash]` | Yes, after dry run | Capture `inbox/`, read each source in isolation, write source, concept and entity pages |
+| `/akasha:ask` | No | Answer from the wiki with page citations; flags thin or contested evidence |
+| `/akasha:save [title]` | Yes, after dry run | Keep the last answer as a question page |
+| `/akasha:project …` | Yes, after dry run | `new`, `update`, `pause`, `close`, `list` |
+| `/akasha:brief` | No | Show the session brief on demand |
+| `/akasha:course <code> [notes folder]` | Yes, after dry run | Build or refresh a course summary and active-recall review |
+| `/akasha:lint [n]` | Fixes only, after dry run | Health report, reviewer check on a sample, fixes as a plan |
+
+`akashactl` is the only program that writes to the vault. Skills call it, and you can run it yourself from the vault folder.
+
+| `akashactl …` | What it does |
+| --- | --- |
+| `init` | Set up a vault (what `/akasha:setup` runs); `--git-dir` keeps git history outside a Drive or iCloud folder |
+| `capture` | Copy `inbox/` files into `.raw/` under their SHA-256 (create-only) and commit |
+| `apply <plan> [--dry-run] [--diff]` | Validate and apply a write plan as one commit |
+| `undo` | Revert the last Akasha operation (repeat to step back); refuses if you've edited those files since |
+| `recover [--dry-run]` | Clean up after an interrupted write |
+| `pending`, `search`, `projects`, `brief`, `course-status`, `lint`, `validate`, `hash` | Read-only queries |
+
+Phase 7 adds `drop`, `fetch`, `bot`, `digest` and `schedule` for phone capture and scheduled briefs; see [docs/design.md](docs/design.md).
+
+## How it stays safe
+
+- **One writer.** Skills and agents only propose JSON plans. `akashactl apply` checks them before writing anything:
+  - writes go only under `wiki/`, never into your personal folders;
+  - frontmatter must pass the schema;
+  - an update needs a matching `base_hash`, and only Akasha's own pages can be updated;
+  - links must resolve;
+  - quotes on text sources must appear word for word in the raw file;
+  - course pages must cite the current versions of your notes.
+- **Dry run, then yes.** Every write is shown before it happens. Each operation is one git commit, and `akashactl undo` reverts it.
+- **Untrusted content stays contained.** Captured content is read only by the `source-reader` agent, which has nothing but the Read tool and treats the file as data, never instructions. The `reviewer` agent checks pages against their sources the same way.
 
 ## Repository layout
 
 | Path | What it holds |
 | --- | --- |
-| `docs/context.md` | Handoff context for Claude Code: preferences, decisions, state, next steps |
-| `docs/design.md` | What the tool does, how it is built, how to use it |
-| `docs/roadmap.md` | Seven phases, their gates and task checklists |
-| `docs/trial-checklist.md` | Step-by-step trial on a copy of the real vault (Phase 1 and 2 gates) |
-| `docs/decisions/` | Architecture decision records (ADRs), one per decision |
-| `devlog/` | Dated build log, one file per working session |
-| `CLAUDE.md` | Rules for Claude Code sessions in this repo, including keeping the devlog current |
-| `.claude-plugin/plugin.json` | Plugin manifest |
-| `bin/akashactl` | Wrapper that puts `akashactl` on Claude's Bash PATH when the plugin is enabled |
-| `scripts/akashactl.py` | The single writer: `init`, `capture`, `apply`, `undo`, `recover`, plus read-only `pending`, `search`, `validate` and `hash` |
-| `skills/` | `/akasha:setup`, `/akasha:ingest`, `/akasha:ask`, `/akasha:save`, `/akasha:project`, `/akasha:brief`, `/akasha:course`, `/akasha:lint` |
-| `hooks/hooks.json` | SessionStart: injects `akashactl brief` in Akasha vaults, silent elsewhere |
-| `agents/` | `source-reader` (reads one captured source, returns a JSON draft) and `reviewer` (checks a page against its source); both have only the Read tool |
-| `templates/` | Source, concept, entity, project, course summary and course review page shapes |
+| `.claude-plugin/` | `plugin.json` (manifest) and `marketplace.json` (install from GitHub) |
+| `skills/`, `agents/`, `hooks/` | Plugin components: 8 skills, the `source-reader` and `reviewer` agents, the SessionStart brief |
+| `bin/akashactl`, `scripts/` | The writer CLI and its standard-library modules |
 | `schema/note-types.toml` | Note types: folder, required fields, statuses |
-| `scripts/lib/` | Stdlib helpers: strict frontmatter parser/emitter, schema loader and validator |
-| `tests/` | pytest suite (`python3 -m pytest`); `tests/fixtures/vault/` is the sample vault the tests copy |
+| `templates/` | Page shapes: source, concept, entity, project, course summary and review |
+| `tests/` | pytest suite (`python3 -m pytest`) with a fixture vault |
+| `docs/` | [design](docs/design.md), [roadmap](docs/roadmap.md), [trial checklist](docs/trial-checklist.md), [decisions](docs/decisions/), [context](docs/context.md) |
+| `devlog/` | Dated build log, one file per working session |
+| `CLAUDE.md` | Rules for Claude Code sessions developing this repo (not loaded by the installed plugin) |
 
- Requires Python 3.11+. Check a vault's generated pages with `bin/akashactl validate --vault <vault>`. No third-party packages are needed to run Akasha; pytest is the only development dependency.
+## Development
 
-## Core ideas
+Run the tests with `python3 -m pytest`; pytest is the only development dependency. Check the plugin with `claude plugin validate .`. Every working session ends with a devlog entry (`devlog/YYYY-MM-DD.md`). Any decision that changes the architecture gets an ADR in `docs/decisions/`. Roadmap checklists are ticked as tasks land.
 
-- **One agent, many skills.** Areas of life (wiki, projects, courses) are skills and data schemas, not separate agents.
-- **Raw is sacred.** Every source is kept as an immutable, hash-named copy; every generated claim links back to it.
-- **One writer.** Only `akashactl.py` writes to the vault; everything else proposes plans.
-- **Git is the undo button.** One commit per operation.
-- **My writing is untouchable.** `personal/` is read-only to the system.
+## License
 
-## Documentation process
-
-Every working session ends with a devlog entry (`devlog/YYYY-MM-DD.md`, template in `devlog/TEMPLATE.md`). Any decision that changes the architecture gets an ADR in `docs/decisions/`. The roadmap checklists are ticked as tasks land.
+MIT; see [LICENSE](LICENSE).

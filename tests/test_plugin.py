@@ -29,7 +29,7 @@ def test_manifest_version_matches_pyproject():
 
 
 def test_only_manifest_inside_claude_plugin_dir():
-    assert sorted(p.name for p in MANIFEST.parent.iterdir()) == ["plugin.json"]
+    assert sorted(p.name for p in MANIFEST.parent.iterdir()) == ["marketplace.json", "plugin.json"]
 
 
 @pytest.mark.skipif(shutil.which("claude") is None, reason="claude CLI not installed")
@@ -136,3 +136,27 @@ def test_old_python_gets_clear_message():
     )
     assert result.returncode == 1
     assert "needs Python 3.11 or newer" in result.stderr
+
+
+def test_marketplace_manifest():
+    data = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text())
+    assert data["name"] == "akasha" and data["owner"]["name"]
+    (entry,) = data["plugins"]
+    assert entry["name"] == "akasha" and entry["source"] == "./"
+    assert "version" not in entry  # plugin.json owns the version; both set makes validate warn
+
+
+def test_license_and_manifest_agree():
+    assert (ROOT / "LICENSE").read_text().startswith("MIT License")
+    assert json.loads(MANIFEST.read_text())["license"] == "MIT"
+
+
+def test_skill_descriptions_one_line_and_rare_skills_user_invoked():
+    for skill in sorted((ROOT / "skills").iterdir()):
+        text = (skill / "SKILL.md").read_text()
+        head = text.split("---")[1]
+        desc = [line for line in head.splitlines() if line.startswith("description:")]
+        assert len(desc) == 1 and len(desc[0]) <= 140, skill.name
+        user_only = "disable-model-invocation: true" in head
+        if skill.name in ("setup", "lint", "ingest", "save", "course"):
+            assert user_only, f"{skill.name} should be user-invoked only"
