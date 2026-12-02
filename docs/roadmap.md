@@ -61,6 +61,7 @@ flowchart TB
 - [x] `akashactl lint`: dead links, orphans, missing frontmatter, empty sections, stale summaries, inbox count ([ADR-0012](decisions/0012-vault-health.md); plus raw integrity, stale projects, queues)
 - [x] `reviewer` agent: compare a sample of summaries against their raw sources (`lint --sample N`)
 - [x] `/akasha:lint` report, with fixes proposed as normal plans
+- [x] Wiki graph: `akashactl graph stats|obsidian|map` and `/akasha:graph` (added 2026-12-02 at Cheneral's request; [ADR-0015](decisions/0015-wiki-graph.md))
 - [ ] Run on the real vault and clear the findings
 
 ## Phase 6 · Packaging (estimate: 1 weekend)

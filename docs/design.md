@@ -189,6 +189,10 @@ Each feature = a skill + a note type + optionally a hook or scheduled job, all w
 
 **Extension contract.** A new area = (1) note type in `schema/note-types.toml`, (2) template, (3) `skills/<area>/SKILL.md` producing write plans, (4) optionally a brief line or scheduled job. No changes to existing code.
 
+## Wiki graph
+
+Obsidian's own Graph view draws every `[[link]]`, and Akasha makes it legible. `akashactl graph obsidian` merges a colour group per note type (plus grey for personal notes) into `.obsidian/graph.json`, and hides the system pages that link to everything. Your own groups and settings are kept, and a backup is made. `akashactl graph stats` lists hubs, clusters and isolated pages. `akashactl graph map` writes `wiki/map.canvas`, an Obsidian Canvas with one group per type and an arrow per link, as one commit. `/akasha:graph` explains the shape and suggests links. See [ADR-0015](decisions/0015-wiki-graph.md).
+
 ## Phone capture and digests
 
 The phone sends links, screenshots, files and notes to a private Telegram bot (`akashactl bot`). The bot runs on the Mac under launchd, answers only the paired chat, and keeps its token in `~/.config/akasha/config.json` (mode 600, outside the vault). It saves with `akashactl drop` (create-only, into `inbox/`) and captures. Links are fetched right away by `akashactl fetch`:

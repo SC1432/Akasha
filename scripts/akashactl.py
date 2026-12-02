@@ -3,7 +3,8 @@
 Skills and agents produce write plans; this CLI validates and applies them.
 Implemented: `init`, `capture`, `apply`, `undo`, `recover`, the read-only `pending`, `search`,
 `projects`, `brief`, `course-status`, `lint`, `validate` and `hash`, and the capture and automation
-commands `drop`, `fetch`, `bot`, `digest` and `schedule` (Phase 7).
+commands `drop`, `fetch`, `bot`, `digest` and `schedule` (Phase 7), and `graph` (stats, Obsidian
+Graph view colours, a Canvas map).
 `brief` and `lint` arrive per docs/roadmap.md.
 """
 
@@ -548,6 +549,99 @@ def cmd_schedule(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_graph(args: argparse.Namespace) -> int:
+    """`stats` (read-only), `obsidian` (Graph view colour preset), `map` (wiki/map.canvas, one commit)."""
+    import shutil
+
+    from lib import graph as graph_mod
+
+    try:
+        vault = vault_mod.open_vault(args.vault)
+        note_schema = schema.load()
+    except (vault_mod.VaultError, schema.SchemaError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    g = graph_mod.build(vault)
+
+    if args.action == "stats":
+        st = graph_mod.stats(g, top=args.top)
+        if args.json:
+            print(json.dumps(st, indent=2))
+            return 0
+        types = ", ".join(f"{n} {t}" for t, n in st["by_type"].items())
+        print(f"{st['pages']} pages ({types}), {st['links']} link{'s' * (st['links'] != 1)} between them")
+        if st["hubs"]:
+            print("Hubs (most linked-to):")
+            for h in st["hubs"]:
+                print(f"  {h['inbound']:3}  {h['path']}  {h['title']}")
+        clusters = st["clusters"]
+        if clusters:
+            share = int(st["largest_cluster_share"] * 100)
+            print(f"Clusters: {len(clusters)} linked group{'s' * (len(clusters) != 1)}; the largest holds {share}% of pages")
+            for c in clusters[1:6]:
+                more = f" +{c['more']} more" if c["more"] else ""
+                print(f"  {c['size']} pages: {', '.join(c['pages'])}{more}")
+        if st["isolated"]:
+            print(f"Isolated (no links in or out): {len(st['isolated'])}")
+            for p in st["isolated"][:15]:
+                print(f"  {p}")
+        return 0
+
+    if args.action == "obsidian":
+        settings = vault.root / graph_mod.GRAPH_SETTINGS
+        if settings.parent.is_symlink() or settings.is_symlink():
+            print("error: .obsidian or graph.json is a symlink; refusing to write through it", file=sys.stderr)
+            return 2
+        try:
+            current = json.loads(settings.read_text(encoding="utf-8")) if settings.is_file() else {}
+        except (OSError, json.JSONDecodeError) as e:
+            print(f"error: {settings}: {e}", file=sys.stderr)
+            return 2
+        groups, search = graph_mod.obsidian_preset(note_schema, vault.personal)
+        merged, notes = graph_mod.merge_graph_settings(current, groups, search)
+        for note in notes:
+            print(note)
+        for grp in groups:
+            print(f"  #{grp['color']['rgb']:06x}  {grp['query']}")
+        if args.dry_run:
+            print(f"dry run: {graph_mod.GRAPH_SETTINGS} not changed")
+            return 0
+        settings.parent.mkdir(exist_ok=True)
+        backup = settings.with_name("graph.json.akasha-backup")
+        if settings.is_file() and not backup.exists():
+            shutil.copy2(settings, backup)
+            print(f"backed up your previous settings to {backup.relative_to(vault.root)}")
+        vault_mod.write_atomic(settings, (json.dumps(merged, indent=2) + "\n").encode())
+        print(f"wrote {graph_mod.GRAPH_SETTINGS}. If Obsidian is open, close and reopen the Graph view (or reload the app); "
+              "Obsidian rewrites this file from memory when it closes.")
+        return 0
+
+    canvas = graph_mod.canvas_text(graph_mod.canvas_map(g, note_schema))
+    target = vault.root / graph_mod.MAP
+    groups = sum(1 for n in json.loads(canvas)["nodes"] if n["type"] == "group")
+    print(f"{graph_mod.MAP}: {len(g.nodes)} pages in {groups} groups, {len(g.edges)} link{'s' * (len(g.edges) != 1)}")
+    old = target.read_text(encoding="utf-8") if target.is_file() else None
+    if old == canvas:
+        print("already up to date")
+        return 0
+    if args.dry_run:
+        print("dry run: nothing written" + (" (would update the existing map)" if old else ""))
+        return 0
+    if target.is_symlink() or (vault.root / "wiki").is_symlink():
+        print("error: wiki/ or the map is a symlink; refusing to write through it", file=sys.stderr)
+        return 2
+    try:
+        with vault_mod.write_lock(vault, "graph", [graph_mod.MAP]):
+            vault_mod.write_atomic(target, canvas.encode())
+            commit = gitops.commit_paths(vault.root, [graph_mod.MAP],
+                                         f"akasha: graph: map of {len(g.nodes)} pages", "graph")
+    except (vault_mod.VaultError, gitops.GitError, OSError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    print(f"commit {commit[:12]}. Open wiki/map.canvas in Obsidian; `akashactl undo` removes it.")
+    return 0
+
+
 def cmd_hash(args: argparse.Namespace) -> int:
     """Print the sha256 of each file, for use as base_hash in an update."""
     status = 0
@@ -674,6 +768,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--weekly", default="sun 18:10", help="weekly digest day and time (default 'sun 18:10')")
     p.add_argument("--no-bot", action="store_true", help="schedule the digests only")
     p.set_defaults(func=cmd_schedule)
+
+    p = sub.add_parser("graph", help="wiki graph: stats (hubs, clusters), Obsidian Graph view colours, Canvas map")
+    p.add_argument("action", choices=["stats", "obsidian", "map"], nargs="?", default="stats")
+    p.add_argument("--vault", default=".", help="vault root (default: current directory)")
+    p.add_argument("--dry-run", action="store_true", help="`obsidian`/`map`: show what would change; write nothing")
+    p.add_argument("--top", type=int, default=10, help="`stats`: how many hubs to list")
+    p.add_argument("--json", action="store_true", help="`stats`: print as JSON")
+    p.set_defaults(func=cmd_graph)
 
     p = sub.add_parser("hash", help="print sha256 of files (the base_hash for an update)")
     p.add_argument("paths", nargs="+")

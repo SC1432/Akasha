@@ -62,6 +62,7 @@ claude --plugin-dir ~/code/akasha
 | `/akasha:brief` | No | Show the session brief on demand |
 | `/akasha:course <code> [notes folder]` | Yes, after dry run | Build or refresh a course summary and active-recall review |
 | `/akasha:lint [n]` | Fixes only, after dry run | Health report, reviewer check on a sample, fixes as a plan |
+| `/akasha:graph [stats \| obsidian \| map]` | After dry run | Hubs, clusters and isolated pages; colours Obsidian's Graph view by note type; draws `wiki/map.canvas` |
 
 `akashactl` is the only program that writes to the vault. Skills call it, and you can run it yourself from the vault folder.
 
@@ -73,6 +74,7 @@ claude --plugin-dir ~/code/akasha
 | `undo` | Revert the last Akasha operation (repeat to step back); refuses if you've edited those files since |
 | `recover [--dry-run]` | Clean up after an interrupted write |
 | `pending`, `search`, `projects`, `brief`, `course-status`, `lint`, `validate`, `hash` | Read-only queries |
+| `graph stats \| obsidian \| map` | Wiki graph: hubs and clusters (read-only), Obsidian Graph view colour preset (merged, backed up), Canvas map (one commit) |
 | `drop`, `fetch` | Put text, links or files into `inbox/`; fetch the text behind captured links (web, YouTube captions, Instagram captions) |
 | `bot token \| pair \| run` | Private Telegram capture bot for your phone |
 | `digest morning \| weekly [--send]` | Deterministic digests, sent by Telegram; never writes to the vault |
@@ -97,7 +99,7 @@ Phone capture setup, step by step: [docs/phone-capture.md](docs/phone-capture.md
 | Path | What it holds |
 | --- | --- |
 | `.claude-plugin/` | `plugin.json` (manifest) and `marketplace.json` (install from GitHub) |
-| `skills/`, `agents/`, `hooks/` | Plugin components: 8 skills, the `source-reader` and `reviewer` agents, the SessionStart brief |
+| `skills/`, `agents/`, `hooks/` | Plugin components: 9 skills, the `source-reader` and `reviewer` agents, the SessionStart brief |
 | `bin/akashactl`, `scripts/` | The writer CLI and its standard-library modules |
 | `schema/note-types.toml` | Note types: folder, required fields, statuses |
 | `templates/` | Page shapes: source, concept, entity, project, course summary and review |

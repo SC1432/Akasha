@@ -117,6 +117,14 @@ def lint(vault: Vault, note_schema: dict, today: datetime.date | None = None) ->
             age = pr.age(today)
             add("info", "project-stale", pr.path, f"active but untouched for {age if age is not None else '?'} days")
 
+    # The canvas map, if the user made one, should match the wiki.
+    map_path = vault.root / "wiki" / "map.canvas"
+    if map_path.is_file():
+        from .graph import build, canvas_map, canvas_text
+
+        if map_path.read_text(encoding="utf-8") != canvas_text(canvas_map(build(vault, pages), note_schema)):
+            add("info", "map-stale", "wiki/map.canvas", "out of date with the wiki; run `akashactl graph map`")
+
     # Queues.
     waiting = waiting_hashes(manifest, pages)
     fetch = sum(1 for h in waiting if manifest[h].get("fetch") == "pending")
