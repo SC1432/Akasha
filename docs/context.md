@@ -88,8 +88,16 @@ The schema is `schema/note-types.toml`, read with `tomllib`. Frontmatter goes th
 ## Next steps
 
 1. On the Mac, in one sitting, following `docs/trial-checklist.md`: copy the real vault, run `claude --plugin-dir <akasha checkout>` in the copy, run `/akasha:setup` (Phase 1's last item). Then drop 10 real sources into `inbox/` (articles, PDFs, pasted reel captions), run `/akasha:ingest`, and ask questions with `/akasha:ask` (Phase 2's gate). Log friction in the devlog.
-2. Remaining phases are being built on the session branch per Cheneral's 2026-12-02 instruction (not merged to `main` yet).
-3. End the session per `CLAUDE.md`: devlog entry, tick roadmap, commit and push.
+2. All seven phases are built on `claude/sweet-goodall-xrvrpi` (2026-12-02), **not merged to `main`**, per Cheneral. Open a PR and merge only when Cheneral asks; then tag `v0.1.0` on `main`.
+3. Real-use items still open, all on the Mac:
+   - the Phase 1 trial on a copy of the real vault, then 10 real sources (`docs/trial-checklist.md`);
+   - project pages for current projects, then two weeks of daily use;
+   - a course summary used to prepare for one test;
+   - lint run on the real vault and its findings cleared;
+   - phone capture set up with `docs/phone-capture.md`, then a real reel sent from the phone ingested.
+
+   Untested until then: real Telegram, YouTube and Instagram fetches, Whisper, and launchd.
+4. End the session per `CLAUDE.md`: devlog entry, tick roadmap, commit and push.
 
 ## Later-phase notes worth keeping
 
