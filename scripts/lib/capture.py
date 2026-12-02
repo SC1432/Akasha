@@ -26,6 +26,7 @@ RAW = ".raw"
 MANIFEST = f"{RAW}/manifest.json"
 RAW_GITIGNORE = f"{RAW}/.gitignore"
 URL_RE = re.compile(r"https?://\S+")
+ORIGIN_RE = re.compile(rb"\A<!-- akasha-origin: (https?://\S+?)(?: link=([0-9a-f]{64}))? -->")
 LINK_TEXT_MAX = 4096  # a "link file" is a tiny text file holding one URL
 
 KINDS = {
@@ -107,6 +108,11 @@ def capture(vault: Vault, dry_run: bool = False, today: datetime.date | None = N
         url = _link_target(ext, data)
         if url:
             entry.update(kind="link", origin=url, fetch="pending")
+        origin = ORIGIN_RE.match(data)
+        if origin:  # text written by `akashactl fetch`
+            entry["origin"] = origin.group(1).decode()
+            if origin.group(2):
+                entry["fetched_from"] = origin.group(2).decode()
         pending[digest] = (dest, entry)
         result.new.append(entry)
 
@@ -131,6 +137,9 @@ def _write(vault: Vault, raw: Path, pending: dict, manifest: dict, result: Captu
             if hashlib.sha256(dest.read_bytes()).hexdigest() != digest:
                 dest.unlink()
                 raise CaptureError(f"{entry['inbox_path']} changed while being captured; run capture again")
+        link = manifest["files"].get(entry.get("fetched_from", ""))
+        if link is not None and link.get("fetch") == "pending":
+            link.update(fetch="done", fetched_as=digest)
         if limit is not None and entry["size"] > limit:
             entry["in_git"] = False
             untracked.append("/" + Path(entry["file"]).name)

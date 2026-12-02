@@ -10,7 +10,7 @@ from . import frontmatter
 from .plan import WIKI, vault_files
 from .vault import Vault
 
-__all__ = ["Page", "load_pages", "SYSTEM_PAGES", "ingested_hashes", "load_manifest"]
+__all__ = ["Page", "load_pages", "SYSTEM_PAGES", "ingested_hashes", "load_manifest", "waiting_hashes"]
 
 SYSTEM_PAGES = {f"{WIKI}/index.md", f"{WIKI}/log.md", f"{WIKI}/hot.md", f"{WIKI}/now.md"}
 
@@ -66,6 +66,13 @@ def ingested_hashes(pages: list[Page]) -> dict[str, str]:
         if page.generated and page.meta.get("type") == "source" and isinstance(page.meta.get("raw"), str):
             found.setdefault(page.meta["raw"], page.path)
     return found
+
+
+def waiting_hashes(manifest: dict, pages: list[Page]) -> set[str]:
+    """Captured files still to ingest: no source page yet, and not a link whose text was fetched
+    (that text is its own manifest entry, so the link itself needs nothing more)."""
+    done = ingested_hashes(pages)
+    return {h for h, e in manifest.items() if h not in done and e.get("fetch") != "done"}
 
 
 def load_manifest(vault: Vault) -> dict:

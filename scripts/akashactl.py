@@ -1,8 +1,9 @@
 """akashactl: the only process that writes to an Akasha vault.
 
 Skills and agents produce write plans; this CLI validates and applies them.
-Implemented: `init`, `capture`, `apply`, `undo`, `recover`, and the read-only `pending`, `search`,
-`projects`, `brief`, `course-status`, `lint`, `validate` and `hash`.
+Implemented: `init`, `capture`, `apply`, `undo`, `recover`, the read-only `pending`, `search`,
+`projects`, `brief`, `course-status`, `lint`, `validate` and `hash`, and the capture and automation
+commands `drop`, `fetch`, `bot`, `digest` and `schedule` (Phase 7).
 `brief` and `lint` arrive per docs/roadmap.md.
 """
 
@@ -228,8 +229,10 @@ def cmd_pending(args: argparse.Namespace) -> int:
         print(f"error: {e}", file=sys.stderr)
         return 2
     manifest = pages_mod.load_manifest(vault)
-    done = pages_mod.ingested_hashes(pages_mod.load_pages(vault))
-    waiting = sorted((e for h, e in manifest.items() if h not in done), key=lambda e: (e.get("captured", ""), e["file"]))
+    pages = pages_mod.load_pages(vault)
+    done = pages_mod.ingested_hashes(pages)
+    waiting_set = pages_mod.waiting_hashes(manifest, pages)
+    waiting = sorted((manifest[h] for h in waiting_set), key=lambda e: (e.get("captured", ""), e["file"]))
     if args.json:
         print(json.dumps(waiting, indent=2, sort_keys=True))
         return 0
@@ -386,6 +389,165 @@ def cmd_lint(args: argparse.Namespace) -> int:
     return 1 if errors else 0
 
 
+def _vault_for_automation(arg: str | None):
+    """--vault, else the vault in the user config, else the current folder."""
+    from lib import userconfig
+
+    path = arg or userconfig.load().get("vault") or "."
+    return vault_mod.open_vault(path)
+
+
+def cmd_drop(args: argparse.Namespace) -> int:
+    """Put text, a link or a file into inbox/ (never overwrites; nothing committed until capture)."""
+    from lib import drop as drop_mod
+
+    try:
+        vault = vault_mod.open_vault(args.vault)
+        if args.url:
+            path = drop_mod.drop_url(vault, args.url)
+        elif args.file:
+            src = Path(args.file)
+            path = drop_mod.drop_bytes(vault, src.read_bytes(), src.name)
+        else:
+            text = args.text if args.text is not None else sys.stdin.read()
+            path = drop_mod.drop_text(vault, text)
+    except (vault_mod.VaultError, drop_mod.DropError, OSError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    print(f"saved {path.relative_to(vault.root).as_posix()}")
+    return 0
+
+
+def cmd_fetch(args: argparse.Namespace) -> int:
+    """Fetch the text behind captured links (fetch: pending), drop it into inbox/ and capture it."""
+    from lib import fetch as fetch_mod
+    from lib import userconfig
+
+    try:
+        vault = vault_mod.open_vault(args.vault)
+        settings = userconfig.load()
+        result = fetch_mod.fetch_pending(vault, only=args.link, dry_run=args.dry_run,
+                                         capture_after=not args.no_capture, settings=settings)
+    except (vault_mod.VaultError, userconfig.ConfigError, capture.CaptureError, gitops.GitError, OSError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    for p in result.planned:
+        print(f"would fetch {p['link'][:12]} {p['url']} via {p['via']}")
+    for f in result.fetched:
+        print(f"fetched {f['link'][:12]} {f['url']} via {f['via']}: {f['title']} -> {f['inbox']}")
+    for f in result.failed:
+        print(f"failed  {f['link'][:12]} {f['url']}: {f['reason']}")
+    if result.capture and result.capture.commit:
+        print(f"captured {len(result.capture.new)} file(s); commit {result.capture.commit[:12]}")
+    n = len(result.planned) if args.dry_run else len(result.fetched)
+    print(f"{n} {'to fetch' if args.dry_run else 'fetched'}, {len(result.failed)} failed")
+    return 1 if result.failed else 0
+
+
+def cmd_bot(args: argparse.Namespace) -> int:
+    """Telegram capture bot: `token` (read from stdin), `pair`, `run` (long-poll), `send`."""
+    from lib import telegram as tg_mod
+    from lib import userconfig
+
+    try:
+        settings = userconfig.load()
+        if args.action == "token":
+            token = sys.stdin.readline().strip()
+            tg_mod.Telegram(token)  # format check
+            settings.setdefault("telegram", {})["token"] = token
+            print(f"saved the bot token to {userconfig.save(settings)} (mode 600); next: akashactl bot pair")
+            return 0
+        token = settings.get("telegram", {}).get("token")
+        if not token:
+            print("error: no bot token yet: run `akashactl bot token` and paste the token from @BotFather",
+                  file=sys.stderr)
+            return 2
+        tg = tg_mod.Telegram(token)
+        if args.action == "pair":
+            chat = tg_mod.pair(tg, settings, wait_seconds=args.wait)
+            print(f"paired with chat {chat}; the bot now answers only that chat")
+            return 0
+        chat_id = settings.get("telegram", {}).get("chat_id")
+        if chat_id is None:
+            print("error: not paired yet: run `akashactl bot pair`", file=sys.stderr)
+            return 2
+        if args.action == "send":
+            tg.send(chat_id, " ".join(args.text) or sys.stdin.read())
+            return 0
+        vault = _vault_for_automation(args.vault)
+        bot = tg_mod.Bot(vault, tg, chat_id, settings, log=lambda m: print(m, flush=True))
+        if args.once:
+            print(f"handled {bot.poll_once(timeout=args.poll_timeout)} update(s)")
+        else:
+            print(f"Akasha bot running for {vault.root} (Ctrl-C to stop)", flush=True)
+            bot.run()
+    except (userconfig.ConfigError, tg_mod.TelegramError, vault_mod.VaultError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    except KeyboardInterrupt:
+        return 0
+    return 0
+
+
+def cmd_digest(args: argparse.Namespace) -> int:
+    """Print (or send via Telegram) the morning or weekly digest. Never writes to the vault."""
+    import datetime
+
+    from lib import digest as digest_mod
+    from lib import telegram as tg_mod
+    from lib import userconfig
+
+    try:
+        vault = _vault_for_automation(args.vault)
+        now = datetime.datetime.now().astimezone()
+        build = digest_mod.morning if args.kind == "morning" else digest_mod.weekly
+        if not args.send:
+            print(build(vault, now), end="")
+            return 0
+        settings = userconfig.load().get("telegram", {})
+        if not settings.get("token") or settings.get("chat_id") is None:
+            print("error: Telegram isn't set up: run `akashactl bot token` and `akashactl bot pair`", file=sys.stderr)
+            return 2
+        tg_mod.Telegram(settings["token"]).send(settings["chat_id"], build(vault, now, html=True), html=True)
+        print(f"sent the {args.kind} digest")
+    except (vault_mod.VaultError, userconfig.ConfigError, tg_mod.TelegramError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    return 0
+
+
+def cmd_schedule(args: argparse.Namespace) -> int:
+    """launchd agents for the bot and the digests: print (default), install, uninstall."""
+    import plistlib
+
+    from lib import schedule as sched
+    from lib import userconfig
+
+    try:
+        if args.action == "uninstall":
+            for path in sched.uninstall():
+                print(f"removed {path}")
+            return 0
+        vault = _vault_for_automation(args.vault)
+        plists = sched.agents(vault.root, Path(__file__), args.morning, args.weekly, include_bot=not args.no_bot)
+        if args.action == "print":
+            for label, plist in plists.items():
+                print(f"--- {sched.agents_dir() / (label + '.plist')}")
+                print(plistlib.dumps(plist).decode())
+            print("dry run: nothing installed; `akashactl schedule install` writes and loads these")
+            return 0
+        settings = userconfig.load()
+        settings["vault"] = str(vault.root)
+        userconfig.save(settings)
+        for path in sched.install(plists):
+            print(f"installed {path}")
+        print("logs: ~/Library/Logs/akasha/. Re-run `akashactl schedule install` after updating the plugin.")
+    except (sched.ScheduleError, vault_mod.VaultError, userconfig.ConfigError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    return 0
+
+
 def cmd_hash(args: argparse.Namespace) -> int:
     """Print the sha256 of each file, for use as base_hash in an update."""
     status = 0
@@ -474,6 +636,44 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--sample", type=int, default=0, metavar="N", help="also pick N source pages for the reviewer agent")
     p.add_argument("--json", action="store_true", help="print as JSON")
     p.set_defaults(func=cmd_lint)
+
+    p = sub.add_parser("drop", help="put text, a link or a file into inbox/")
+    g = p.add_mutually_exclusive_group()
+    g.add_argument("--text", help="text to save (default: read stdin)")
+    g.add_argument("--url", help="a link to save as a .url file")
+    g.add_argument("--file", help="a file to copy in")
+    p.add_argument("--vault", default=".", help="vault root (default: current directory)")
+    p.set_defaults(func=cmd_drop)
+
+    p = sub.add_parser("fetch", help="fetch the text behind captured links into inbox/, then capture it")
+    p.add_argument("link", nargs="?", help="only this link (hash prefix)")
+    p.add_argument("--vault", default=".", help="vault root (default: current directory)")
+    p.add_argument("--dry-run", action="store_true", help="list what would be fetched; no network")
+    p.add_argument("--no-capture", action="store_true", help="leave fetched text in inbox/ uncaptured")
+    p.set_defaults(func=cmd_fetch)
+
+    p = sub.add_parser("bot", help="Telegram capture bot: token, pair, run, send")
+    p.add_argument("action", choices=["token", "pair", "run", "send"])
+    p.add_argument("text", nargs="*", help="message for `send`")
+    p.add_argument("--vault", help="vault root (default: from the user config, else current directory)")
+    p.add_argument("--once", action="store_true", help="`run`: handle one batch of updates and exit")
+    p.add_argument("--poll-timeout", type=int, default=50, help=argparse.SUPPRESS)
+    p.add_argument("--wait", type=int, default=300, help="`pair`: seconds to wait for the code")
+    p.set_defaults(func=cmd_bot)
+
+    p = sub.add_parser("digest", help="morning or weekly digest (read-only); --send delivers it by Telegram")
+    p.add_argument("kind", choices=["morning", "weekly"])
+    p.add_argument("--send", action="store_true", help="send via Telegram instead of printing")
+    p.add_argument("--vault", help="vault root (default: from the user config, else current directory)")
+    p.set_defaults(func=cmd_digest)
+
+    p = sub.add_parser("schedule", help="launchd agents (Mac) for the bot and digests: print, install, uninstall")
+    p.add_argument("action", choices=["print", "install", "uninstall"], nargs="?", default="print")
+    p.add_argument("--vault", help="vault root (default: from the user config, else current directory)")
+    p.add_argument("--morning", default="07:40", help="morning digest time, HH:MM (default 07:40)")
+    p.add_argument("--weekly", default="sun 18:10", help="weekly digest day and time (default 'sun 18:10')")
+    p.add_argument("--no-bot", action="store_true", help="schedule the digests only")
+    p.set_defaults(func=cmd_schedule)
 
     p = sub.add_parser("hash", help="print sha256 of files (the base_hash for an update)")
     p.add_argument("paths", nargs="+")

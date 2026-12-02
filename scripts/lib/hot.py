@@ -9,7 +9,7 @@ from __future__ import annotations
 import datetime
 import re
 
-from .pages import Page, ingested_hashes, load_manifest
+from .pages import Page, load_manifest, waiting_hashes
 from .vault import Vault
 
 __all__ = ["render_hot", "HOT", "HOT_NOTE"]
@@ -31,7 +31,7 @@ def render_hot(vault: Vault, pages: list[Page], log_text: str, note_schema: dict
         n = sum(1 for p in typed if p.meta["type"] == tname)
         if n:
             counts.append(f"{n} {spec.get('label', tname).lower() if n != 1 else tname}")
-    waiting = len(set(load_manifest(vault)) - set(ingested_hashes(pages)))
+    waiting = len(waiting_hashes(load_manifest(vault), pages))
 
     out = ["# Hot", "", HOT_NOTE, "", f"Updated {now:%Y-%m-%d %H:%M}" + (f" · {' · '.join(counts)}" if counts else "")]
     if waiting:

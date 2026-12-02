@@ -12,7 +12,7 @@ Work from the vault root (the folder with `akasha.json`). Only `akashactl` write
 ## 1. Capture and choose
 
 1. Run `akashactl capture --dry-run`. If it lists new files, show them and run `akashactl capture` (create-only; `akashactl undo` reverses it).
-2. Run `akashactl pending`. Entries marked `fetch pending` are links whose content hasn't been fetched yet. Skip them and say so; the user can paste the text into a file in `inbox/` instead.
+2. Run `akashactl pending`. Entries marked `fetch pending` are links whose content hasn't been fetched yet. Run `akashactl fetch` once to try them: it saves the page text, video captions or post caption into `inbox/` and captures it. Then run `akashactl pending` again. Links that still fail are skipped; tell the user the reason it printed, and that a screenshot or pasted text in `inbox/` works instead.
 3. Pick the sources to ingest. `$ARGUMENTS` may be a count or a hash prefix. With no argument, take up to 3; if more are waiting, show the list and ask which ones.
 
 ## 2. For each source, one at a time

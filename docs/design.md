@@ -27,7 +27,7 @@ Akasha is a Claude Code plugin that turns an Obsidian vault into a personal assi
 | Course summaries | Point it at a course code | Summary, shared concept pages and active-recall questions, built from my lecture notes without touching them |
 | Session brief | Start Claude Code in the vault | Recent context plus active projects and their next actions, already loaded |
 
-Later versions add scheduled jobs (morning brief and weekly digest via headless `claude -p`), phone capture through a Telegram bot for Instagram, YouTube and web links, and new areas through the extension contract below.
+Phase 7 adds phone capture through a private Telegram bot (Instagram, YouTube and web links fetched automatically) and deterministic morning and weekly digests on launchd. New areas come through the extension contract below.
 
 ## Architecture
 
@@ -188,6 +188,15 @@ Each feature = a skill + a note type + optionally a hook or scheduled job, all w
 **Session brief.** The SessionStart hook runs `akashactl brief --hook`, printing active projects with next actions and stale flags, waiting sources, uncaptured inbox files and recent activity into the session's context. It is silent outside vaults (it searches upwards for `akasha.json`) and never fails session start. `/akasha:brief` shows the same on demand. Hook output over 10,000 characters is cut to a 2 KB preview (verified 2026-11-30), so the brief stays under about 4,000 characters, active projects and next actions first.
 
 **Extension contract.** A new area = (1) note type in `schema/note-types.toml`, (2) template, (3) `skills/<area>/SKILL.md` producing write plans, (4) optionally a brief line or scheduled job. No changes to existing code.
+
+## Phone capture and digests
+
+The phone sends links, screenshots, files and notes to a private Telegram bot (`akashactl bot`). The bot runs on the Mac under launchd, answers only the paired chat, and keeps its token in `~/.config/akasha/config.json` (mode 600, outside the vault). It saves with `akashactl drop` (create-only, into `inbox/`) and captures. Links are fetched right away by `akashactl fetch`:
+- **YouTube:** captions via `yt-dlp`;
+- **Instagram:** the caption via `yt-dlp` with throwaway-account cookies, with optional Whisper;
+- **Web:** `trafilatura` or a stdlib extractor.
+
+Fetched text carries its origin URL and your comment. Bot checks and login walls count as failures, and then the bot asks for a screenshot. `akashactl digest morning|weekly` builds a deterministic digest (next actions, waiting items, resurfaced older pages, review questions as Telegram spoilers) and never writes to the vault. `akashactl schedule` installs the launchd agents. Setup steps are in [phone-capture.md](phone-capture.md); decisions are in [ADR-0014](decisions/0014-capture-and-automation.md).
 
 ## Vault health
 

@@ -72,8 +72,8 @@ flowchart TB
 
 ## Phase 7 · Capture and automation (estimate: 2–3 weeks)
 
-- [ ] Decide host and vault sync
-- [ ] Telegram bot that writes links, text and screenshots into `inbox/`
-- [ ] Fetchers: YouTube captions (yt-dlp), web pages (trafilatura), Instagram (yt-dlp or instaloader + Whisper) with screenshot fallback
-- [ ] Scheduled `claude -p` jobs through launchd: morning brief and weekly digest
-- [ ] Done when a reel sent from my phone becomes a wiki page after the next ingest
+- [x] Decide host: Mac only, launchd (2026-12-02). Vault sync method is still open (Drive vs iCloud vs git; see ADR-0007)
+- [x] Telegram bot that writes links, text and screenshots into `inbox/` ([ADR-0014](decisions/0014-capture-and-automation.md); `akashactl drop`, `bot token|pair|run`)
+- [x] Fetchers: YouTube captions (yt-dlp), web pages (trafilatura or stdlib), Instagram (yt-dlp + cookies, optional Whisper) with screenshot fallback (`akashactl fetch`; live YouTube/Instagram unverified until the Mac)
+- [x] Scheduled jobs through launchd: morning brief and weekly digest. Deterministic `akashactl digest` sent by Telegram instead of `claude -p`, per Cheneral's choice (`akashactl schedule`; launchd itself unverified until the Mac)
+- [ ] Done when a reel sent from my phone becomes a wiki page after the next ingest (simulated end to end 2026-12-02 with a fake Telegram API and `yt-dlp` plus a real headless ingest; the real phone test follows `docs/phone-capture.md`)

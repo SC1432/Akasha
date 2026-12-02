@@ -4,7 +4,7 @@ A Claude Code plugin that turns an Obsidian vault into a personal assistant. Dro
 
 It follows the inbox → raw → wiki pattern from [claude-obsidian](https://github.com/AgriciDaniel/claude-obsidian) (MIT), rebuilt smaller so every part is understood and owned.
 
-> Status: **0.1.0, built through Phase 7 on the development branch.** Real-vault trials are still to do; see [docs/trial-checklist.md](docs/trial-checklist.md).
+> Status: **0.1.0: all seven phases built** on the development branch (not merged to `main` yet). The trials with real notes and a real phone are still to do; see [docs/trial-checklist.md](docs/trial-checklist.md) and [docs/phone-capture.md](docs/phone-capture.md).
 
 The name comes from *akasha* (Sanskrit ākāśa, "aether" or "sky"), the root of the Akashic records: a complete record of everything ever thought or learned.
 
@@ -74,7 +74,12 @@ claude --plugin-dir ~/code/akasha
 | `recover [--dry-run]` | Clean up after an interrupted write |
 | `pending`, `search`, `projects`, `brief`, `course-status`, `lint`, `validate`, `hash` | Read-only queries |
 
-Phase 7 adds `drop`, `fetch`, `bot`, `digest` and `schedule` for phone capture and scheduled briefs; see [docs/design.md](docs/design.md).
+| `drop`, `fetch` | Put text, links or files into `inbox/`; fetch the text behind captured links (web, YouTube captions, Instagram captions) |
+| `bot token \| pair \| run` | Private Telegram capture bot for your phone |
+| `digest morning \| weekly [--send]` | Deterministic digests, sent by Telegram; never writes to the vault |
+| `schedule print \| install \| uninstall` | launchd agents on the Mac for the bot and digests |
+
+Phone capture setup, step by step: [docs/phone-capture.md](docs/phone-capture.md).
 
 ## How it stays safe
 
@@ -98,7 +103,7 @@ Phase 7 adds `drop`, `fetch`, `bot`, `digest` and `schedule` for phone capture a
 | `schema/note-types.toml` | Note types: folder, required fields, statuses |
 | `templates/` | Page shapes: source, concept, entity, project, course summary and review |
 | `tests/` | pytest suite (`python3 -m pytest`) with a fixture vault |
-| `docs/` | [design](docs/design.md), [roadmap](docs/roadmap.md), [trial checklist](docs/trial-checklist.md), [decisions](docs/decisions/), [context](docs/context.md) |
+| `docs/` | [design](docs/design.md), [roadmap](docs/roadmap.md), [trial checklist](docs/trial-checklist.md), [phone capture setup](docs/phone-capture.md), [decisions](docs/decisions/), [context](docs/context.md) |
 | `devlog/` | Dated build log, one file per working session |
 | `CLAUDE.md` | Rules for Claude Code sessions developing this repo (not loaded by the installed plugin) |
 

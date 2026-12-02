@@ -13,7 +13,7 @@ from pathlib import PurePosixPath
 
 from . import schema as schema_mod
 from .courses import all_course_codes, course_status
-from .pages import Page, ingested_hashes, load_manifest, load_pages
+from .pages import Page, load_manifest, load_pages, waiting_hashes
 from .plan import link_targets, resolves, vault_files
 from .projects import projects, uncaptured_inbox_files
 from .vault import LOCK, Vault
@@ -118,7 +118,7 @@ def lint(vault: Vault, note_schema: dict, today: datetime.date | None = None) ->
             add("info", "project-stale", pr.path, f"active but untouched for {age if age is not None else '?'} days")
 
     # Queues.
-    waiting = set(manifest) - set(ingested_hashes(pages))
+    waiting = waiting_hashes(manifest, pages)
     fetch = sum(1 for h in waiting if manifest[h].get("fetch") == "pending")
     ingestable = len(waiting) - fetch
     uncaptured = uncaptured_inbox_files(vault, manifest)

@@ -12,7 +12,7 @@ import hashlib
 from dataclasses import dataclass
 from pathlib import Path
 
-from .pages import Page, ingested_hashes, load_manifest
+from .pages import Page, load_manifest, waiting_hashes
 from .vault import LOCK, Vault
 
 __all__ = ["Project", "projects", "render_now", "render_brief", "find_vault_root", "NOW", "NOW_NOTE",
@@ -118,7 +118,7 @@ def render_brief(vault: Vault, pages: list[Page], log_text: str, now: datetime.d
         lines.append("No active projects (/akasha:project new starts one).")
 
     manifest = load_manifest(vault)
-    waiting = len(set(manifest) - set(ingested_hashes(pages)))
+    waiting = len(waiting_hashes(manifest, pages))
     uncaptured = uncaptured_inbox_files(vault, manifest)
     todo = []
     if waiting:
