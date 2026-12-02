@@ -65,9 +65,10 @@ flowchart TB
 
 ## Phase 6 · Packaging (estimate: 1 weekend)
 
-- [ ] `.claude-plugin/marketplace.json`, README with install and command reference, version tag, `LICENSE` (the plugin directory requires one)
-- [ ] One-line skill descriptions; `setup` and `lint` user-invoked only
-- [ ] Install from GitHub on a second machine or a fresh user account
+- [x] `.claude-plugin/marketplace.json`, README with install and command reference, `LICENSE` (MIT), version 0.1.0 ([ADR-0013](decisions/0013-packaging.md))
+- [ ] Tag `v0.1.0` on `main` after the development branch is merged
+- [x] One-line skill descriptions; `setup` and `lint` user-invoked only (also `ingest`, `save`, `course`; enforced by a test)
+- [x] Install from GitHub on a second machine or a fresh user account (fresh `HOME` in the cloud container, 2026-12-02: marketplace add from the private repo, install, then the installed `akashactl` ran `init` and `brief`)
 
 ## Phase 7 · Capture and automation (estimate: 2–3 weeks)
 

@@ -207,12 +207,14 @@ cd ~/vault
 claude --plugin-dir ~/code/akasha
 ```
 
-From Phase 6, install from GitHub:
+From Phase 6, install from GitHub (private repo: git needs credentials, e.g. `gh auth login`):
 
 ```bash
-claude plugin marketplace add SC1432/akasha
-claude plugin install akasha@<marketplace-name>
+claude plugin marketplace add SC1432/Akasha
+claude plugin install akasha@akasha
 ```
+
+See [ADR-0013](decisions/0013-packaging.md) for versioning.
 
 Then `/akasha:setup` once.
 
