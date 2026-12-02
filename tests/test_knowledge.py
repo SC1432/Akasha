@@ -311,7 +311,10 @@ def test_source_reader_is_read_only():
 def test_plugin_inventory():
     out = subprocess.run(["claude", "--plugin-dir", str(ROOT), "plugin", "details", "akasha"],
                          capture_output=True, text=True, timeout=120).stdout
-    assert "Skills (4)  ask, ingest, save, setup" in out and "Agents (1)  source-reader" in out
+    skills = sorted(d.name for d in (ROOT / "skills").iterdir() if (d / "SKILL.md").is_file())
+    agents = sorted(f.stem for f in (ROOT / "agents").glob("*.md"))
+    assert f"Skills ({len(skills)})  {', '.join(skills)}" in out
+    assert f"Agents ({len(agents)})  {', '.join(agents)}" in out
 
 
 # --- verbatim quotes ---------------------------------------------------------------

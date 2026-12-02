@@ -13,7 +13,7 @@ flowchart TB
   P7["Phase 7 · Capture + automation"]
 ```
 
-**Current phase: 2 (built; waiting on real use).** Phase 1's real-vault trial is still open and can run in the same sitting as Phase 2's 10-source trial: see [trial-checklist.md](trial-checklist.md).
+**Build status:** on 2026-12-02 Cheneral asked for all remaining phases to be built before the real-vault trial, overriding the usage gates for building only. Code items are ticked as they land; real-use items (trials, daily use, tests on real notes) stay open and are done by hand: see [trial-checklist.md](trial-checklist.md).
 
 ## Phase 1 · Foundations (estimate: 1–2 weekends)
 
@@ -41,10 +41,10 @@ flowchart TB
 
 ## Phase 3 · Projects and session brief (estimate: 1 week)
 
-- [ ] `project` note type and template
-- [ ] `/akasha:project` with `new`, `update`, `pause`, `close`, `list`
-- [ ] `now.md` generation: active projects by last touched, 14-day stale flag
-- [ ] `akashactl brief` and the SessionStart entry in `hooks/hooks.json` (verified 2026-11-30: plain stdout is injected; output over 10,000 characters is cut to a 2 KB preview, so keep the brief ≤ 4,000 characters, most important first)
+- [x] `project` note type and template ([ADR-0010](decisions/0010-projects-and-session-brief.md))
+- [x] `/akasha:project` with `new`, `update`, `pause`, `close`, `list` (+ `akashactl projects`)
+- [x] `now.md` generation: active projects by last touched, 14-day stale flag
+- [x] `akashactl brief` and the SessionStart entry in `hooks/hooks.json`, plus `/akasha:brief` (verified 2026-11-30: plain stdout is injected; output over 10,000 characters is cut to a 2 KB preview, so keep the brief ≤ 4,000 characters, most important first)
 - [ ] Create pages for current projects, including one for Akasha itself
 - [ ] Two weeks of daily use; log friction on the Akasha project page
 

@@ -2,7 +2,7 @@
 
 Skills and agents produce write plans; this CLI validates and applies them.
 Implemented: `init`, `capture`, `apply`, `undo`, `recover`, and the read-only `pending`, `search`,
-`validate` and `hash`.
+`projects`, `brief`, `validate` and `hash`.
 `brief` and `lint` arrive per docs/roadmap.md.
 """
 
@@ -27,6 +27,7 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 from lib import apply as apply_mod  # noqa: E402
 from lib import capture, frontmatter, gitops, plan as plan_mod, schema, setup_vault, undo as undo_mod  # noqa: E402
 from lib import pages as pages_mod  # noqa: E402
+from lib import projects as projects_mod  # noqa: E402
 from lib import recover as recover_mod  # noqa: E402
 from lib import search as search_mod  # noqa: E402
 from lib import vault as vault_mod  # noqa: E402
@@ -263,6 +264,64 @@ def cmd_search(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_projects(args: argparse.Namespace) -> int:
+    """List projects with next actions and stale flags (read-only)."""
+    import datetime
+
+    try:
+        vault = vault_mod.open_vault(args.vault)
+    except vault_mod.VaultError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    today = datetime.date.today()
+    found = projects_mod.projects(pages_mod.load_pages(vault))
+    if not args.all:
+        found = [p for p in found if p.status != "done"]
+    if args.json:
+        print(json.dumps([{**p.__dict__, "last_touched": p.last_touched.isoformat() if p.last_touched else None,
+                           "age_days": p.age(today), "stale": p.stale(today)} for p in found], indent=2))
+        return 0
+    for p in found:
+        age = p.age(today)
+        stale = "  STALE" if p.stale(today) else ""
+        print(f"{p.status:7} {p.path}  {p.title}  next: {p.next_action or '(none)'}  "
+              f"({'never' if age is None else str(age) + 'd ago'}){stale}")
+    print(f"{len(found)} project{'s' * (len(found) != 1)}" + ("" if args.all else " (done ones hidden; --all shows them)"))
+    return 0
+
+
+def cmd_brief(args: argparse.Namespace) -> int:
+    """Print the session brief. With --hook: find the vault from the hook's working folder and stay silent
+    (exit 0) outside Akasha vaults, so the plugin's SessionStart hook never disturbs other projects."""
+    import datetime
+
+    if args.hook:
+        try:
+            root = projects_mod.find_vault_root(Path(args.vault))
+            if root is None:
+                return 0
+            vault = vault_mod.open_vault(root)
+        except Exception:  # a broken vault must never break session start
+            return 0
+    else:
+        try:
+            vault = vault_mod.open_vault(args.vault)
+        except vault_mod.VaultError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 2
+    try:
+        pages = pages_mod.load_pages(vault)
+        log_path = vault.root / "wiki" / "log.md"
+        log_text = log_path.read_text(encoding="utf-8") if log_path.is_file() else ""
+        print(projects_mod.render_brief(vault, pages, log_text, datetime.datetime.now().astimezone()), end="")
+    except Exception as e:
+        if args.hook:
+            return 0
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    return 0
+
+
 def cmd_hash(args: argparse.Namespace) -> int:
     """Print the sha256 of each file, for use as base_hash in an update."""
     status = 0
@@ -325,6 +384,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--limit", type=int, default=10, help="maximum results (default 10)")
     p.add_argument("--json", action="store_true", help="print results as JSON")
     p.set_defaults(func=cmd_search)
+
+    p = sub.add_parser("projects", help="list projects with next actions and stale flags (read-only)")
+    p.add_argument("--vault", default=".", help="vault root (default: current directory)")
+    p.add_argument("--all", action="store_true", help="include done projects")
+    p.add_argument("--json", action="store_true", help="print as JSON")
+    p.set_defaults(func=cmd_projects)
+
+    p = sub.add_parser("brief", help="print the session brief: active projects, waiting sources, recent work")
+    p.add_argument("--vault", default=".", help="vault root (default: current directory)")
+    p.add_argument("--hook", action="store_true",
+                   help="SessionStart mode: search upwards for the vault, print nothing and exit 0 outside one")
+    p.set_defaults(func=cmd_brief)
 
     p = sub.add_parser("hash", help="print sha256 of files (the base_hash for an update)")
     p.add_argument("paths", nargs="+")

@@ -10,6 +10,7 @@ from pathlib import Path, PurePosixPath
 from . import frontmatter, gitops
 from .hot import HOT, render_hot
 from .pages import load_pages
+from .projects import NOW, render_now
 from .plan import WIKI, Plan
 from .vault import Vault, write_atomic, write_lock
 
@@ -68,11 +69,12 @@ def apply_plan(plan: Plan, vault: Vault, note_schema: dict, dry_run: bool = Fals
     new_log = _prepend_log(old_log or "", result.log_entry)
     result.files[LOG] = (old_log, new_log)
     result.files[HOT] = (_read(vault.root / HOT), render_hot(vault, pages, new_log, note_schema, now))
+    result.files[NOW] = (_read(vault.root / NOW), render_now(pages, now))
 
     if dry_run:
         return result
 
-    for rel in (INDEX, LOG, HOT):
+    for rel in (INDEX, LOG, HOT, NOW):
         target = vault.root / rel
         if target.is_symlink() or (target.parent.exists() and target.parent.is_symlink()):
             raise ApplyError(f"{rel} or its folder is a symlink; refusing to write")

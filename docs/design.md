@@ -181,11 +181,11 @@ Every change follows one path: a skill drafts a plan, `akashactl apply` validate
 
 Each feature = a skill + a note type + optionally a hook or scheduled job, all writing through `akashactl`.
 
-**Projects.** One page per project in `wiki/projects/<slug>.md` with `status`, `next_action`, `last_touched`, a dated log and links. `/akasha:project update <slug> "<what I did>"` appends to the log, moves the next action, and regenerates `now.md` (active projects by last touched, 14-day stale flag).
+**Projects.** One page per project in `wiki/projects/<slug>.md` with `status`, `next_action`, `last_touched`, a newest-first dated log and links. `/akasha:project update <slug> "<what I did>"` (or plain words: "finished the parser for Akasha") adds a log line, moves the next action and `last_touched`, and goes through a compact dry run. `akashactl` regenerates `now.md` on every apply (active projects by last touched, 14-day stale flag, paused list). `akashactl projects` lists them read-only. See [ADR-0010](decisions/0010-projects-and-session-brief.md).
 
 **Course summaries.** `/akasha:course <code>` reads that course's notes in `personal/` plus captured course files, and writes `summary.md`, shared concept pages, and `review.md` with active-recall questions in collapsed callouts. `built_from` records source files and dates so reruns are incremental and lint can flag stale summaries.
 
-**Session brief.** The SessionStart hook runs `akashactl brief`, printing `hot.md` and active projects with next actions into the session's context. `/akasha:brief` shows the same on demand. Hook output over 10,000 characters is cut to a 2 KB preview (verified 2026-11-30), so the brief stays under about 4,000 characters, active projects and next actions first.
+**Session brief.** The SessionStart hook runs `akashactl brief --hook`, printing active projects with next actions and stale flags, waiting sources, uncaptured inbox files and recent activity into the session's context. It is silent outside vaults (it searches upwards for `akasha.json`) and never fails session start. `/akasha:brief` shows the same on demand. Hook output over 10,000 characters is cut to a 2 KB preview (verified 2026-11-30), so the brief stays under about 4,000 characters, active projects and next actions first.
 
 **Extension contract.** A new area = (1) note type in `schema/note-types.toml`, (2) template, (3) `skills/<area>/SKILL.md` producing write plans, (4) optionally a brief line or scheduled job. No changes to existing code.
 
@@ -216,7 +216,7 @@ Then `/akasha:setup` once.
 | `/akasha:save` | Yes, after dry run | Keep an answer as a question page |
 | `/akasha:project` | Yes | `new`, `update`, `pause`, `close`, `list` |
 | `/akasha:course` | Yes, after dry run | Build or refresh a course summary and review |
-| `/akasha:brief` | No | Show recent context and active work |
+| `/akasha:brief` | No | Show the session brief on demand (`akashactl brief`) |
 | `/akasha:lint` | No | Report dead links, orphans, bad frontmatter, stale summaries |
 | `akashactl undo` | Yes | Undo the last Akasha operation (repeat to step back) |
 | `akashactl pending` / `search` | No | List sources waiting for ingest / ranked keyword search over `wiki/` |

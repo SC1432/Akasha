@@ -4,7 +4,7 @@ A Claude Code plugin that turns an Obsidian vault into a personal assistant: one
 
 It follows the inbox → raw → wiki pattern from [claude-obsidian](https://github.com/AgriciDaniel/claude-obsidian), rebuilt smaller so every part is understood and owned.
 
-> Status: **Phase 2 built**: capture → `/akasha:ingest` → `/akasha:ask` → `/akasha:save` works end to end in headless tests. Waiting on a trial with real notes and 10 real sources on the Mac.
+> Status: **Phases 1–3 built** (knowledge loop, projects and session brief); later phases in progress on the development branch. Real-vault trials are still to do on the Mac.
 
 The name comes from *akasha* (Sanskrit ākāśa, "aether" or "sky"), the root of the Akashic records: the idea of a complete record of everything ever thought or learned.
 
@@ -22,14 +22,15 @@ The name comes from *akasha* (Sanskrit ākāśa, "aether" or "sky"), the root of
 | `.claude-plugin/plugin.json` | Plugin manifest |
 | `bin/akashactl` | Wrapper that puts `akashactl` on Claude's Bash PATH when the plugin is enabled |
 | `scripts/akashactl.py` | The single writer: `init`, `capture`, `apply`, `undo`, `recover`, plus read-only `pending`, `search`, `validate` and `hash` |
-| `skills/` | `/akasha:setup`, `/akasha:ingest`, `/akasha:ask`, `/akasha:save` |
+| `skills/` | `/akasha:setup`, `/akasha:ingest`, `/akasha:ask`, `/akasha:save`, `/akasha:project`, `/akasha:brief` |
+| `hooks/hooks.json` | SessionStart: injects `akashactl brief` in Akasha vaults, silent elsewhere |
 | `agents/source-reader.md` | Reads one captured source with only the Read tool and returns a JSON draft |
-| `templates/` | Source, concept and entity page shapes |
+| `templates/` | Source, concept, entity and project page shapes |
 | `schema/note-types.toml` | Note types: folder, required fields, statuses |
 | `scripts/lib/` | Stdlib helpers: strict frontmatter parser/emitter, schema loader and validator |
 | `tests/` | pytest suite (`python3 -m pytest`); `tests/fixtures/vault/` is the sample vault the tests copy |
 
-The session-brief hook arrives in Phase 3. Requires Python 3.11+. Check a vault's generated pages with `bin/akashactl validate --vault <vault>`. No third-party packages are needed to run Akasha; pytest is the only development dependency.
+ Requires Python 3.11+. Check a vault's generated pages with `bin/akashactl validate --vault <vault>`. No third-party packages are needed to run Akasha; pytest is the only development dependency.
 
 ## Core ideas
 
