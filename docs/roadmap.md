@@ -58,9 +58,9 @@ flowchart TB
 
 ## Phase 5 · Vault health (estimate: 1 week)
 
-- [ ] `akashactl lint`: dead links, orphans, missing frontmatter, empty sections, stale summaries, inbox count
-- [ ] `reviewer` agent: compare a sample of summaries against their raw sources
-- [ ] `/akasha:lint` report, with fixes proposed as normal plans
+- [x] `akashactl lint`: dead links, orphans, missing frontmatter, empty sections, stale summaries, inbox count ([ADR-0012](decisions/0012-vault-health.md); plus raw integrity, stale projects, queues)
+- [x] `reviewer` agent: compare a sample of summaries against their raw sources (`lint --sample N`)
+- [x] `/akasha:lint` report, with fixes proposed as normal plans
 - [ ] Run on the real vault and clear the findings
 
 ## Phase 6 · Packaging (estimate: 1 weekend)

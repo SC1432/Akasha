@@ -189,6 +189,15 @@ Each feature = a skill + a note type + optionally a hook or scheduled job, all w
 
 **Extension contract.** A new area = (1) note type in `schema/note-types.toml`, (2) template, (3) `skills/<area>/SKILL.md` producing write plans, (4) optionally a brief line or scheduled job. No changes to existing code.
 
+## Vault health
+
+`akashactl lint` reports, by severity:
+- **errors:** schema violations, missing or altered raw files, broken course provenance, leftover locks;
+- **warnings:** dead links, orphans, empty sections, stale courses;
+- **info:** unparseable or hand-written frontmatter, stale projects, inbox and ingest queues.
+
+`--sample N` picks source pages for the `reviewer` agent, PDFs and images first, since their quotes can't be checked mechanically. `/akasha:lint` confirms reviewer findings itself and proposes fixes as one dry-run plan. See [ADR-0012](decisions/0012-vault-health.md).
+
 ## How to use it
 
 Runs in Claude Code on my Mac from the vault folder. Cloud sessions do not load local plugins.
@@ -217,7 +226,7 @@ Then `/akasha:setup` once.
 | `/akasha:project` | Yes | `new`, `update`, `pause`, `close`, `list` |
 | `/akasha:course` | Yes, after dry run | Build or refresh a course summary and review |
 | `/akasha:brief` | No | Show the session brief on demand (`akashactl brief`) |
-| `/akasha:lint` | No | Report dead links, orphans, bad frontmatter, stale summaries |
+| `/akasha:lint` | Fixes only, after dry run | Report health (`akashactl lint`), review a sample with the `reviewer` agent, propose fixes as a plan |
 | `akashactl undo` | Yes | Undo the last Akasha operation (repeat to step back) |
 | `akashactl pending` / `search` | No | List sources waiting for ingest / ranked keyword search over `wiki/` |
 | `akashactl recover` | Yes, after `--dry-run` | Clean up after an interrupted write and clear the stale lock |

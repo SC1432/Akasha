@@ -2,7 +2,7 @@
 
 Skills and agents produce write plans; this CLI validates and applies them.
 Implemented: `init`, `capture`, `apply`, `undo`, `recover`, and the read-only `pending`, `search`,
-`projects`, `brief`, `course-status`, `validate` and `hash`.
+`projects`, `brief`, `course-status`, `lint`, `validate` and `hash`.
 `brief` and `lint` arrive per docs/roadmap.md.
 """
 
@@ -27,6 +27,7 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 from lib import apply as apply_mod  # noqa: E402
 from lib import capture, frontmatter, gitops, plan as plan_mod, schema, setup_vault, undo as undo_mod  # noqa: E402
 from lib import courses as courses_mod  # noqa: E402
+from lib import lint as lint_mod  # noqa: E402
 from lib import pages as pages_mod  # noqa: E402
 from lib import projects as projects_mod  # noqa: E402
 from lib import recover as recover_mod  # noqa: E402
@@ -355,6 +356,36 @@ def cmd_course_status(args: argparse.Namespace) -> int:
     return 1 if any(r.problems for r in results) else 0
 
 
+def cmd_lint(args: argparse.Namespace) -> int:
+    """Vault health report (read-only). Exit 1 when there are errors."""
+    try:
+        vault = vault_mod.open_vault(args.vault)
+        note_schema = schema.load()
+    except (vault_mod.VaultError, schema.SchemaError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    findings = lint_mod.lint(vault, note_schema)
+    sample = lint_mod.review_sample(vault, args.sample) if args.sample else []
+    errors = sum(f.severity == "error" for f in findings)
+    if args.json:
+        print(json.dumps({"findings": [f.as_dict() for f in findings], "review_sample": sample}, indent=2))
+        return 1 if errors else 0
+    for severity in lint_mod.SEVERITIES:
+        group = [f for f in findings if f.severity == severity]
+        if group:
+            print(f"{severity.upper()} ({len(group)})")
+            for f in group:
+                print(f"  [{f.check}] {f.path}: {f.message}")
+    if sample:
+        print("REVIEW SAMPLE (hand each to the reviewer agent)")
+        for c in sample:
+            print(f"  {c['page']}  raw: {c['raw']}  ({c['kind']})")
+    tally = {s: sum(f.severity == s for f in findings) for s in lint_mod.SEVERITIES}
+    counts = ", ".join(f"{n} {s}{'s' * (n != 1 and s != 'info')}" for s, n in tally.items())
+    print(f"lint: {counts}" if findings else "lint: clean")
+    return 1 if errors else 0
+
+
 def cmd_hash(args: argparse.Namespace) -> int:
     """Print the sha256 of each file, for use as base_hash in an update."""
     status = 0
@@ -437,6 +468,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--vault", default=".", help="vault root (default: current directory)")
     p.add_argument("--json", action="store_true", help="print as JSON")
     p.set_defaults(func=cmd_course_status)
+
+    p = sub.add_parser("lint", help="vault health report: links, orphans, frontmatter, stale courses, queues (read-only)")
+    p.add_argument("--vault", default=".", help="vault root (default: current directory)")
+    p.add_argument("--sample", type=int, default=0, metavar="N", help="also pick N source pages for the reviewer agent")
+    p.add_argument("--json", action="store_true", help="print as JSON")
+    p.set_defaults(func=cmd_lint)
 
     p = sub.add_parser("hash", help="print sha256 of files (the base_hash for an update)")
     p.add_argument("paths", nargs="+")
