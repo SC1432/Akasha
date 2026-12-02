@@ -129,7 +129,7 @@ vault/
 | `concept` | `wiki/concepts/` | `sources` | `seed`, `developing`, `evergreen`, `contested` |
 | `entity` | `wiki/entities/` | `sources` | `seed`, `developing`, `evergreen` |
 | `question` | `wiki/questions/` | `asked` | `answered`, `open` |
-| `course` | `wiki/courses/<code>/` | `course`, `built_from` | `current`, `stale` |
+| `course` | `wiki/courses/<code>/` | `course`, `built_from`, `notes` | `current`, `stale` |
 | `project` | `wiki/projects/` | `next_action`, `last_touched` | `active`, `paused`, `done` |
 
 Common frontmatter on every generated page: `type`, `title`, `status`, `created`, `updated`, `tags`, `generated: true`. Dates are `YYYY-MM-DD`.
@@ -183,7 +183,7 @@ Each feature = a skill + a note type + optionally a hook or scheduled job, all w
 
 **Projects.** One page per project in `wiki/projects/<slug>.md` with `status`, `next_action`, `last_touched`, a newest-first dated log and links. `/akasha:project update <slug> "<what I did>"` (or plain words: "finished the parser for Akasha") adds a log line, moves the next action and `last_touched`, and goes through a compact dry run. `akashactl` regenerates `now.md` on every apply (active projects by last touched, 14-day stale flag, paused list). `akashactl projects` lists them read-only. See [ADR-0010](decisions/0010-projects-and-session-brief.md).
 
-**Course summaries.** `/akasha:course <code>` reads that course's notes in `personal/` plus captured course files, and writes `summary.md`, shared concept pages, and `review.md` with active-recall questions in collapsed callouts. `built_from` records source files and dates so reruns are incremental and lint can flag stale summaries.
+**Course summaries.** `/akasha:course <code> [notes folder]` reads that course's notes, and writes `summary.md`, shared concept pages, and `review.md` with active-recall questions in collapsed `> [!question]-` callouts. `built_from` lists `path#hash12` for every note used, and `apply` refuses entries that are invented or out of date. `akashactl course-status` compares that with the notes on disk (missing / current / stale; new, changed, removed). Each topic section carries `<!-- akasha:from <note> -->`, so a refresh rewrites only the sections whose note changed. See [ADR-0011](decisions/0011-course-summaries.md).
 
 **Session brief.** The SessionStart hook runs `akashactl brief --hook`, printing active projects with next actions and stale flags, waiting sources, uncaptured inbox files and recent activity into the session's context. It is silent outside vaults (it searches upwards for `akasha.json`) and never fails session start. `/akasha:brief` shows the same on demand. Hook output over 10,000 characters is cut to a 2 KB preview (verified 2026-11-30), so the brief stays under about 4,000 characters, active projects and next actions first.
 

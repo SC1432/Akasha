@@ -2,7 +2,7 @@
 
 Skills and agents produce write plans; this CLI validates and applies them.
 Implemented: `init`, `capture`, `apply`, `undo`, `recover`, and the read-only `pending`, `search`,
-`projects`, `brief`, `validate` and `hash`.
+`projects`, `brief`, `course-status`, `validate` and `hash`.
 `brief` and `lint` arrive per docs/roadmap.md.
 """
 
@@ -26,6 +26,7 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 
 from lib import apply as apply_mod  # noqa: E402
 from lib import capture, frontmatter, gitops, plan as plan_mod, schema, setup_vault, undo as undo_mod  # noqa: E402
+from lib import courses as courses_mod  # noqa: E402
 from lib import pages as pages_mod  # noqa: E402
 from lib import projects as projects_mod  # noqa: E402
 from lib import recover as recover_mod  # noqa: E402
@@ -322,6 +323,38 @@ def cmd_brief(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_course_status(args: argparse.Namespace) -> int:
+    """Compare a course's notes with what its pages were built from (read-only)."""
+    try:
+        vault = vault_mod.open_vault(args.vault)
+    except vault_mod.VaultError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    pages = pages_mod.load_pages(vault)
+    codes = [args.code] if args.code else courses_mod.all_course_codes(pages)
+    results = [courses_mod.course_status(vault, pages, code, args.notes) for code in codes]
+    if args.json:
+        print(json.dumps([r.as_dict() for r in results], indent=2))
+        return 1 if any(r.problems for r in results) else 0
+    if not results:
+        print("no courses yet: /akasha:course <code> <notes folder> builds one")
+        return 0
+    for r in results:
+        print(f"{r.code}: {r.state}" + (f" (notes: {r.notes_folder}/)" if r.notes_folder else ""))
+        for label, items in (("new", r.new), ("changed", r.changed), ("removed", r.removed)):
+            for path in items:
+                print(f"  {label:9} {path}")
+        if r.unchanged:
+            print(f"  unchanged {len(r.unchanged)} note{'s' * (len(r.unchanged) != 1)}")
+        if args.hashes and r.hashes:
+            print("  built_from values for the notes on disk:")
+            for value in r.hashes.values():
+                print(f"    {value}")
+        for problem in r.problems:
+            print(f"  problem: {problem}")
+    return 1 if any(r.problems for r in results) else 0
+
+
 def cmd_hash(args: argparse.Namespace) -> int:
     """Print the sha256 of each file, for use as base_hash in an update."""
     status = 0
@@ -396,6 +429,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--hook", action="store_true",
                    help="SessionStart mode: search upwards for the vault, print nothing and exit 0 outside one")
     p.set_defaults(func=cmd_brief)
+
+    p = sub.add_parser("course-status", help="what changed in a course's notes since its pages were built (read-only)")
+    p.add_argument("code", nargs="?", help="course code, e.g. comp4800 (default: every course)")
+    p.add_argument("--notes", help="notes folder for a course with no pages yet")
+    p.add_argument("--hashes", action="store_true", help="print the built_from value for every note")
+    p.add_argument("--vault", default=".", help="vault root (default: current directory)")
+    p.add_argument("--json", action="store_true", help="print as JSON")
+    p.set_defaults(func=cmd_course_status)
 
     p = sub.add_parser("hash", help="print sha256 of files (the base_hash for an update)")
     p.add_argument("paths", nargs="+")

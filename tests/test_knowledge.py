@@ -344,3 +344,11 @@ def test_quotes_not_checked_for_binary_kinds(captured):
     plan = ingest_plan(entries["carousel-slide.PNG"])
     plan["pages"][0]["content"] = plan["pages"][0]["content"].replace('"Close the book."', '"Text read off the image"')
     assert plan_mod.validate_plan(plan, v, s)
+
+
+def test_inflections_match(searchable):
+    _, v = searchable
+    paths = [h.path for h in search_mod.search(v, "spacing")]
+    assert "wiki/concepts/spaced-repetition.md" in paths
+    assert search_mod._stem("spacing") == search_mod._stem("spaced") == "spac"
+    assert search_mod._stem("recall") == "recall" and search_mod._stem("uses") == "uses"  # too short to strip

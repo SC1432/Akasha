@@ -50,10 +50,10 @@ flowchart TB
 
 ## Phase 4 · Course summaries (estimate: 1 week)
 
-- [ ] `course` note type with `built_from` tracking
-- [ ] `/akasha:course`: read a course's notes in `personal/`, write `summary.md` and `review.md`, link concept pages
-- [ ] Incremental refresh that rebuilds only topics whose notes changed
-- [ ] Stale detection when notes are newer than the summary
+- [x] `course` note type with `built_from` tracking ([ADR-0011](decisions/0011-course-summaries.md); `path#hash12`, enforced by apply)
+- [x] `/akasha:course`: read a course's notes in `personal/`, write `summary.md` and `review.md`, link concept pages
+- [x] Incremental refresh that rebuilds only topics whose notes changed (`<!-- akasha:from … -->` section markers)
+- [x] Stale detection when notes are newer than the summary (`akashactl course-status`, by content hash)
 - [ ] Use it to prepare for one test
 
 ## Phase 5 · Vault health (estimate: 1 week)

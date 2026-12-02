@@ -87,7 +87,8 @@ def test_wrong_location(schema, path):
 
 
 def test_course_needs_code_subfolder(schema):
-    meta = concept(type="course", status="current", course="COMP 4800", built_from=["personal/comp4800/w1.md"])
+    meta = concept(type="course", status="current", course="COMP 4800", built_from=["personal/comp4800/w1.md#0123456789ab"],
+                   notes="personal/comp4800")
     del meta["sources"]
     assert validate(meta, "wiki/courses/comp4800/summary.md", schema) == []
     assert validate(meta, "wiki/courses/summary.md", schema) != []

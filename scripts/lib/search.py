@@ -59,9 +59,20 @@ def _words(text: str) -> list[str]:
     return [w.strip("'-") for w in WORD_RE.findall(text.lower())]
 
 
+SUFFIXES = ("ing", "ed", "es", "s")
+
+
+def _stem(word: str) -> str:
+    """Strip one common English suffix, so "spacing", "spaced" and "spaces" all become "spac"."""
+    for suffix in SUFFIXES:
+        if len(word) - len(suffix) >= 4 and word.endswith(suffix):
+            return word[: -len(suffix)]
+    return word
+
+
 def _matches(word: str, term: str) -> bool:
-    # Prefix match catches plurals and inflections ("repetition" finds "repetitions").
-    return word.startswith(term) or (len(term) > 3 and term.endswith("s") and word == term[:-1])
+    # Prefix match catches longer forms ("repetition" finds "repetitions"); stems catch inflections.
+    return word.startswith(term) or word.startswith(_stem(term)) and len(_stem(term)) >= 4
 
 
 def _score(page: Page, wanted: list[str]) -> Hit | None:
