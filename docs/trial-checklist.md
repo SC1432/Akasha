@@ -37,12 +37,18 @@ cd ~/code/akasha && git fetch && git checkout claude/sweet-goodall-xrvrpi && git
 
 Run the automated tests on the Mac first. macOS differs from the Linux container they were written in (case-insensitive file names, a different `/tmp`), so a failure here is worth reporting before anything else.
 
+Homebrew's Python refuses `pip install` into itself (PEP 668), so pytest goes into a virtual environment inside the repo (`.venv/` is git-ignored):
+
 ```bash
-python3 -m pip install --user pytest
+cd ~/code/akasha && python3 -m venv .venv
 ```
 
 ```bash
-cd ~/code/akasha && python3 -m pytest -q
+~/code/akasha/.venv/bin/python -m pip install pytest
+```
+
+```bash
+cd ~/code/akasha && .venv/bin/python -m pytest -q
 ```
 
 ```bash
@@ -50,6 +56,20 @@ claude plugin validate ~/code/akasha
 ```
 
 - [ ] pytest reports all tests passed (448 at the time of writing).
+
+`akashactl` is on Claude's PATH whenever the plugin is loaded, but not on your own terminal's. Add the clone's `bin/` folder to zsh's PATH, then open a new terminal:
+
+```bash
+echo 'export PATH="$HOME/code/akasha/bin:$PATH"' >> ~/.zshrc
+```
+
+Check it works:
+
+```bash
+akashactl --version
+```
+
+- [ ] `akashactl --version` prints `akashactl 0.1.0`.
 - [ ] `validate` ends with "Validation passed". The warnings about `CLAUDE.md` and the missing icon are expected.
 
 Copy the vault. Replace the first path with your vault's real path; quote it if it has spaces. `~/akasha-trial-vault` must not exist yet, or `cp` puts the copy inside it.

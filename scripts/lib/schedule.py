@@ -45,7 +45,8 @@ def agents(vault: Path, script: Path, morning: str = "07:40", weekly: str = "sun
     vault, script = Path(vault).resolve(), Path(script).resolve()
     logs = Path.home() / "Library" / "Logs" / "akasha"
     base = [sys.executable, "-I", str(script)]
-    env = {"PATH": PATH, "PYTHONIOENCODING": "utf-8"}
+    # ~/.local/bin is where pipx puts command-line tools such as Whisper (`pipx install openai-whisper`).
+    env = {"PATH": f"{Path.home() / '.local' / 'bin'}:{PATH}", "PYTHONIOENCODING": "utf-8"}
     if os.environ.get("AKASHA_CONFIG"):
         env["AKASHA_CONFIG"] = os.environ["AKASHA_CONFIG"]
 

@@ -2,6 +2,20 @@
 
 This sets up the Telegram bot: share a reel, link, screenshot or note from your phone, and it lands in your vault's `inbox/`. It also sets up the morning and weekly digests sent to the same chat. Everything runs on the Mac with launchd (ADR-0014). Nothing here writes wiki pages; you still run `/akasha:ingest` in Claude Code, with a dry run.
 
+## 0. Put `akashactl` on your terminal's PATH (once)
+
+`akashactl` is on Claude's PATH whenever the plugin is loaded, but not on your own terminal's. Add the clone's `bin/` folder to zsh's PATH, then open a new terminal:
+
+```bash
+echo 'export PATH="$HOME/code/akasha/bin:$PATH"' >> ~/.zshrc
+```
+
+Check it works:
+
+```bash
+akashactl --version
+```
+
 ## 1. Create the bot (phone, 2 min)
 
 1. In Telegram, open **@BotFather** and send `/newbot`. Pick any name, and a username ending in `bot`.
@@ -33,11 +47,7 @@ Web pages work out of the box. For YouTube captions and Instagram captions:
 brew install yt-dlp
 ```
 
-For better article extraction (optional):
-
-```bash
-python3 -m pip install --user trafilatura
-```
+Skip `trafilatura` for now. Akasha's built-in extractor handles normal articles (tested on a live page), and Homebrew's Python refuses `pip install` into itself (PEP 668). A package in a virtual environment wouldn't be visible to `akashactl`, which runs your normal `python3` in isolated mode.
 
 Instagram blocks scripts quickly. Use a **throwaway** Instagram account, never your main one: log in with it in a browser, export its cookies to a Netscape-format file (for example with the "Get cookies.txt LOCALLY" extension), and save the file as `~/.config/akasha/instagram-cookies.txt`. Then add this line to `~/.config/akasha/config.json`:
 
@@ -45,10 +55,18 @@ Instagram blocks scripts quickly. Use a **throwaway** Instagram account, never y
 "instagram_cookies": "/Users/<you>/.config/akasha/instagram-cookies.txt"
 ```
 
-For reels without a caption, Whisper can transcribe the audio. It's slow on 8 GB of RAM, so stick to `base`:
+For reels without a caption, Whisper can transcribe the audio. It's a command-line tool, so install it with pipx, which gives it its own environment and puts `whisper` in `~/.local/bin`. The launchd jobs include that folder. It downloads PyTorch (a few GB) and is slow on 8 GB of RAM, so stick to the `base` model, and skip Whisper entirely if you'd rather send screenshots.
 
 ```bash
-python3 -m pip install --user openai-whisper
+brew install pipx
+```
+
+```bash
+pipx ensurepath
+```
+
+```bash
+pipx install openai-whisper
 ```
 
 Then add `"whisper_model": "base"` to the config. When a fetch fails anyway (Instagram blocked it, a page needs a login), the bot says so and asks for a screenshot. Send one, and it's saved as an image source.

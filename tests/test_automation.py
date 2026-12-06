@@ -538,6 +538,7 @@ def test_agents_plists(tmp_path):
     assert morning["StartCalendarInterval"] == {"Hour": 7, "Minute": 40}
     assert weekly["StartCalendarInterval"] == {"Weekday": 0, "Hour": 18, "Minute": 10}
     assert "/opt/homebrew/bin" in morning["EnvironmentVariables"]["PATH"]
+    assert morning["EnvironmentVariables"]["PATH"].startswith(str(Path.home() / ".local" / "bin") + ":")  # pipx tools
     assert set(sched.agents(tmp_path, ROOT, include_bot=False)) == {sched.LABELS["morning"], sched.LABELS["weekly"]}
 
 
