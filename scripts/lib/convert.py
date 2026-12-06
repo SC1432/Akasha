@@ -4,14 +4,18 @@ Claude reads a PDF page as an image plus its text, so a PDF lets source-reader s
 charts and layout, not just its words. Rendering slides needs a real presentation app; Python's
 standard library has none, so this tries, in order, the apps each system usually has:
 
-- macOS:   Keynote (free with every Mac), then Microsoft PowerPoint, both driven by `osascript`;
-           then LibreOffice
+- macOS:   Keynote (free with every Mac, driven by `osascript`), then LibreOffice
 - Windows: Microsoft PowerPoint, driven by PowerShell (built into Windows); then LibreOffice
 - Linux:   LibreOffice (preinstalled on most desktop distributions)
 
 The first one that produces a PDF wins. Set AKASHA_CONVERTERS (for example "soffice" or
-"keynote,soffice") to choose or reorder them. Keynote and PowerPoint open briefly while they work,
-and macOS asks once for permission to let Terminal or Claude Code control them.
+"keynote,powerpoint,soffice") to choose or reorder them. Keynote opens briefly while it works, and
+macOS asks once for permission to let Terminal or Claude Code control it.
+
+PowerPoint for Mac is left out unless AKASHA_CONVERTERS names it: it is sandboxed and asks
+"Grant File Access" for every file it is sent, which turned a batch of decks into a stream of
+dialogs in the first real trial. When it is named, files are staged inside its own sandbox
+container, where it may read and write without asking.
 """
 
 from __future__ import annotations
@@ -28,6 +32,7 @@ __all__ = ["ConvertError", "available", "to_pdf", "CONVERTERS"]
 TIMEOUT = 300
 KEYNOTE_APPS = [Path("/Applications/Keynote.app"), Path.home() / "Applications" / "Keynote.app"]
 POWERPOINT_MAC_APPS = [Path("/Applications/Microsoft PowerPoint.app")]
+POWERPOINT_CONTAINER = Path.home() / "Library" / "Containers" / "com.microsoft.Powerpoint" / "Data" / "tmp"
 SOFFICE_PATHS = [Path(r"C:\Program Files\LibreOffice\program\soffice.exe"),
                  Path("/Applications/LibreOffice.app/Contents/MacOS/soffice")]
 KEYNOTE_FORMATS = {".ppt", ".pptx", ".pps", ".ppsx", ".key", ".odp"}
@@ -136,14 +141,23 @@ CONVERTERS = {
                    lambda s, d: _powerpoint_mac(s, d) if sys.platform == "darwin" else _powerpoint_win(s, d)),
     "soffice": (lambda: bool(_soffice()), None, _libreoffice),  # None: every format LibreOffice opens
 }
-DEFAULT_ORDER = ["keynote", "powerpoint", "soffice"]
+DEFAULT_ORDER = {"darwin": ["keynote", "soffice"]}  # PowerPoint for Mac only by request: see above
+OTHER_ORDER = ["powerpoint", "soffice"]
 
 
 def _order() -> list[str]:
     chosen = os.environ.get("AKASHA_CONVERTERS")
     if chosen:
         return [name.strip() for name in chosen.split(",") if name.strip() in CONVERTERS]
-    return DEFAULT_ORDER
+    return DEFAULT_ORDER.get(sys.platform, OTHER_ORDER)
+
+
+def _staging_parent(name: str) -> str | None:
+    """Where to make the temporary folder: PowerPoint for Mac's sandbox, so it never asks for access."""
+    if name == "powerpoint" and sys.platform == "darwin" and POWERPOINT_CONTAINER.parent.is_dir():
+        POWERPOINT_CONTAINER.mkdir(exist_ok=True)
+        return str(POWERPOINT_CONTAINER)
+    return None
 
 
 def available(suffix: str) -> list[str]:
@@ -160,10 +174,11 @@ def to_pdf(path: Path) -> tuple[bytes, str]:
     """(PDF bytes, name of the converter that made it). Raises ConvertError listing every attempt."""
     names = available(path.suffix)
     if not names:
-        raise ConvertError("no app that can convert it to PDF was found (Keynote, PowerPoint or LibreOffice)")
+        raise ConvertError("no app that can convert it to PDF was found (Keynote, PowerPoint or LibreOffice;"
+                           " Keynote is free in the Mac App Store)")
     failures = []
     for name in names:
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(prefix="akasha-", dir=_staging_parent(name)) as tmp:
             src = Path(tmp) / f"source{path.suffix.lower()}"  # a plain copy: odd names and spaces can't trip the apps
             shutil.copyfile(path, src)
             dst = Path(tmp) / "converted.pdf"

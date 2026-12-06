@@ -10,7 +10,7 @@ ADR-0016 gives `source-reader` the text of a `.pptx`, which loses everything vis
 ## Decision
 
 - **`scripts/lib/convert.py` converts with whatever the computer already has,** first success wins:
-  - **macOS:** Keynote (free on every Mac) via `osascript`, then Microsoft PowerPoint via `osascript`, then LibreOffice;
+  - **macOS:** Keynote (free on every Mac) via `osascript`, then LibreOffice. Microsoft PowerPoint via `osascript` only when `AKASHA_CONVERTERS` names it (see the amendment below);
   - **Windows:** PowerPoint via a PowerShell COM script (`SaveAs(..., 32)`), then LibreOffice;
   - **Linux:** LibreOffice (`soffice --headless`, private profile).
   - `AKASHA_CONVERTERS` (e.g. `soffice` or `keynote,soffice`) picks or reorders them. Output must start with `%PDF`; failures list every attempt.
@@ -31,4 +31,8 @@ ADR-0016 gives `source-reader` the text of a `.pptx`, which loses everything vis
 - Haiku sees the slides as they look. Verified live: a LibreOffice-made `.pptx` with a five-box flow diagram (Crack → Cave → Arch → Stack → Stump) was converted, and the ingest page's "Figures and diagrams" described the diagram correctly; quotes passed the verbatim check. Cost $0.20 (Sonnet session, Haiku reader).
 - PDF pages cost more tokens than text. Watch costs on long decks in the trial.
 - Keynote and PowerPoint open briefly during conversion, and macOS asks once for permission to let the terminal control them.
-- **Unverified:** Keynote and PowerPoint on real machines (tested with fakes only), and Windows as a whole. Supported platforms are macOS and Linux; Windows users should run Akasha under WSL.
+- **Unverified:** Keynote on a real Mac (tested with fakes only), and Windows as a whole. Supported platforms are macOS and Linux; Windows users should run Akasha under WSL.
+
+## Amendment (2026-12-06, same day): PowerPoint for Mac is opt-in
+
+In the Mac trial, Keynote was not used and PowerPoint for Mac opened and asked for permission file by file. PowerPoint for Mac is sandboxed: every file sent to it by AppleScript outside its sandbox brings up "Grant File Access", and Akasha's fresh temporary folder per deck meant a new dialog every time. Conversion is meant to run unattended, so PowerPoint is out of the default Mac chain (now Keynote → LibreOffice). When `AKASHA_CONVERTERS` names it, files are staged in its own container (`~/Library/Containers/com.microsoft.Powerpoint/Data/tmp`), where a sandboxed app may read and write without asking; whether macOS then asks once to let the terminal write into another app's container is unverified. Windows keeps PowerPoint first: COM automation has no such sandbox.

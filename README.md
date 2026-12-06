@@ -22,7 +22,7 @@ Supported platforms: macOS and Linux. On Windows, run it under WSL (native Windo
 Supported sources:
 - **Read directly:** text, Markdown, PDFs, images.
 - **Text extracted automatically:** `.pptx`, `.docx`, `.epub`.
-- **Slide decks are also converted to PDF,** so the reader sees diagrams and layout, not just words. Akasha uses an app you already have: Keynote, then PowerPoint, then LibreOffice on macOS; PowerPoint, then LibreOffice on Windows; LibreOffice on Linux. macOS asks once for permission to let your terminal control Keynote. Without any of them, `.pptx` falls back to its text plus the pictures on each slide. Set `AKASHA_CONVERTERS` (e.g. `soffice`) to choose the order.
+- **Slide decks are also converted to PDF,** so the reader sees diagrams and layout, not just words. Akasha uses an app you already have: Keynote, then LibreOffice on macOS; PowerPoint, then LibreOffice on Windows; LibreOffice on Linux. macOS asks once for permission to let your terminal control Keynote. Without any of them, `.pptx` falls back to its text plus the pictures on each slide. Set `AKASHA_CONVERTERS` (e.g. `soffice`) to choose the order. PowerPoint for Mac is used only if you name it there (`keynote,powerpoint,soffice`), because it asks for file access on every deck.
 - **Older `.ppt`, `.doc`, `.xls` and Keynote/Pages files** need one of those apps to be converted; otherwise export them as PDF yourself and Akasha links the export to the original.
 
 The phone-capture fetchers use `yt-dlp` when it's installed.

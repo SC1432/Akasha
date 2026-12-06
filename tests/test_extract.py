@@ -237,6 +237,34 @@ pathlib.Path(os.environ["AKASHA_DST"]).write_bytes(b"%PDF-1.5 powerpoint")
     assert cv.to_pdf(f) == (b"%PDF-1.5 powerpoint", "powerpoint")
 
 
+def test_powerpoint_on_mac_only_by_request(tmp_path, fake_bin, monkeypatch):
+    """PowerPoint for Mac asks "Grant File Access" per file, so it is opt-in and works inside its sandbox."""
+    from lib import convert as cv
+
+    monkeypatch.setattr(cv.sys, "platform", "darwin")
+    monkeypatch.setattr(cv, "KEYNOTE_APPS", [])
+    monkeypatch.setattr(cv, "POWERPOINT_MAC_APPS", [tmp_path])
+    monkeypatch.setattr(cv, "_soffice", lambda: None)
+    container = tmp_path / "com.microsoft.Powerpoint" / "Data" / "tmp"
+    container.parent.mkdir(parents=True)
+    monkeypatch.setattr(cv, "POWERPOINT_CONTAINER", container)
+    fake_tool(fake_bin, "osascript", f"""import sys, pathlib
+args = sys.argv[1:]
+script = "\\n".join(args[i + 1] for i, a in enumerate(args) if a == "-e")
+assert 'tell application "Microsoft PowerPoint"' in script
+src, dst = pathlib.Path(args[-2]), pathlib.Path(args[-1])
+assert src.is_relative_to({str(container)!r}) and dst.is_relative_to({str(container)!r})
+dst.write_bytes(b"%PDF-1.4 powerpoint")
+""")
+    assert cv.available(".pptx") == []  # not in the default chain on a Mac
+    monkeypatch.setenv("AKASHA_CONVERTERS", "keynote,powerpoint,soffice")
+    assert cv.available(".pptx") == ["powerpoint"]
+    f = tmp_path / "deck.pptx"
+    make_pptx(f, [["x" * 30]])
+    assert cv.to_pdf(f) == (b"%PDF-1.4 powerpoint", "powerpoint")
+    assert list(container.iterdir()) == []  # the staging folder is cleaned up
+
+
 def test_no_converter_message(tmp_path, fake_bin):
     f = tmp_path / "old.ppt"
     f.write_bytes(b"\xd0\xcf\x11\xe0")
