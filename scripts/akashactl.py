@@ -433,6 +433,11 @@ def cmd_extract(args: argparse.Namespace) -> int:
     """Readable copies of captured slides, documents and EPUBs, for source-reader and the quote check."""
     from lib import extract as extract_mod
 
+    if args.converters:
+        from lib import convert
+
+        print("\n".join(convert.report()))
+        return 0
     try:
         vault = vault_mod.open_vault(args.vault)
         result = extract_mod.extract_pending(vault, only=args.hash, dry_run=args.dry_run, retry=args.retry)
@@ -808,6 +813,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--vault", default=".", help="vault root (default: current directory)")
     p.add_argument("--dry-run", action="store_true", help="list what would be extracted; write nothing")
     p.add_argument("--retry", action="store_true", help="try again files whose conversion failed before")
+    p.add_argument("--converters", action="store_true", help="show which PDF converters this computer has; write nothing")
     p.set_defaults(func=cmd_extract)
 
     p = sub.add_parser("supersede", help="mark a captured file as replaced by another, e.g. a .ppt by its PDF export")

@@ -27,11 +27,14 @@ import sys
 import tempfile
 from pathlib import Path
 
-__all__ = ["ConvertError", "available", "to_pdf", "CONVERTERS"]
+__all__ = ["ConvertError", "available", "report", "to_pdf", "CONVERTERS"]
 
 TIMEOUT = 300
 KEYNOTE_APPS = [Path("/Applications/Keynote.app"), Path.home() / "Applications" / "Keynote.app"]
 POWERPOINT_MAC_APPS = [Path("/Applications/Microsoft PowerPoint.app")]
+# Apps are found by bundle id too, so a renamed or moved app (e.g. "Keynote Creator Studio.app") still counts.
+KEYNOTE_ID = "com.apple.iWork.Keynote"
+POWERPOINT_ID = "com.microsoft.Powerpoint"
 POWERPOINT_CONTAINER = Path.home() / "Library" / "Containers" / "com.microsoft.Powerpoint" / "Data" / "tmp"
 SOFFICE_PATHS = [Path(r"C:\Program Files\LibreOffice\program\soffice.exe"),
                  Path("/Applications/LibreOffice.app/Contents/MacOS/soffice")]
@@ -42,7 +45,7 @@ KEYNOTE_SCRIPT = [
     "on run argv",
     "set src to POSIX file (item 1 of argv)",
     "set dst to POSIX file (item 2 of argv)",
-    'tell application "Keynote"',
+    f'tell application id "{KEYNOTE_ID}"',
     "set d to open src",
     "export d to dst as PDF",
     "close d saving no",
@@ -51,7 +54,7 @@ KEYNOTE_SCRIPT = [
 ]
 POWERPOINT_MAC_SCRIPT = [
     "on run argv",
-    'tell application "Microsoft PowerPoint"',
+    f'tell application id "{POWERPOINT_ID}"',
     "open (POSIX file (item 1 of argv))",
     "set p to active presentation",
     "save p in (POSIX file (item 2 of argv) as string) as save as PDF",
@@ -74,6 +77,32 @@ class ConvertError(Exception):
 
 def _first_existing(paths: list[Path]) -> Path | None:
     return next((p for p in paths if p.exists()), None)
+
+
+def _mac_app(paths: list[Path], bundle_id: str) -> str | None:
+    """Where a Mac app is: the usual places, then Spotlight by bundle id. None off macOS."""
+    if not _osascript():
+        return None
+    found = _first_existing(paths)
+    if found:
+        return str(found)
+    mdfind = shutil.which("mdfind")
+    if not mdfind:
+        return None
+    try:
+        out = subprocess.run([mdfind, f"kMDItemCFBundleIdentifier == '{bundle_id}'"],
+                             capture_output=True, text=True, timeout=20).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return next((line for line in out.splitlines() if line.endswith(".app")), None)
+
+
+def _keynote_app() -> str | None:
+    return _mac_app(KEYNOTE_APPS, KEYNOTE_ID)
+
+
+def _powerpoint_app() -> str | None:
+    return _mac_app(POWERPOINT_MAC_APPS, POWERPOINT_ID)
 
 
 def _soffice() -> str | None:
@@ -135,8 +164,8 @@ def _libreoffice(src: Path, dst: Path) -> None:
 
 # name -> (is it available here?, formats it handles, converter)
 CONVERTERS = {
-    "keynote": (lambda: bool(_osascript()) and _first_existing(KEYNOTE_APPS) is not None, KEYNOTE_FORMATS, _keynote),
-    "powerpoint": (lambda: (bool(_osascript()) and _first_existing(POWERPOINT_MAC_APPS) is not None) or bool(_powershell()),
+    "keynote": (lambda: bool(_keynote_app()), KEYNOTE_FORMATS, _keynote),
+    "powerpoint": (lambda: bool(_powerpoint_app()) or bool(_powershell()),
                    POWERPOINT_FORMATS,
                    lambda s, d: _powerpoint_mac(s, d) if sys.platform == "darwin" else _powerpoint_win(s, d)),
     "soffice": (lambda: bool(_soffice()), None, _libreoffice),  # None: every format LibreOffice opens
@@ -158,6 +187,22 @@ def _staging_parent(name: str) -> str | None:
         POWERPOINT_CONTAINER.mkdir(exist_ok=True)
         return str(POWERPOINT_CONTAINER)
     return None
+
+
+def report() -> list[str]:
+    """One line per converter: where it was found, and whether this computer's default chain uses it."""
+    where = {
+        "keynote": _keynote_app(),
+        "powerpoint": _powerpoint_app() or _powershell(),
+        "soffice": _soffice(),
+    }
+    order = _order()
+    lines = []
+    for name in CONVERTERS:
+        found = where[name]
+        used = f"used, #{order.index(name) + 1}" if name in order else "not used (add it to AKASHA_CONVERTERS)"
+        lines.append(f"{name}: {found} ({used})" if found else f"{name}: not found")
+    return lines
 
 
 def available(suffix: str) -> list[str]:
