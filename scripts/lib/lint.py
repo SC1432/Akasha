@@ -24,7 +24,7 @@ SEVERITIES = ("error", "warning", "info")
 ORPHAN_TYPES = {"source", "concept", "entity", "question"}
 HEADING_RE = re.compile(r"^(#{2,6})\s+\S")
 MARKER_RE = re.compile(r"^<!--.*-->$")
-UNCHECKED_QUOTE_KINDS = {"pdf", "image", "epub", "audio", "video", "other"}
+UNCHECKED_QUOTE_KINDS = {"pdf", "image", "epub", "audio", "video", "other", "slides", "document", "spreadsheet"}
 
 
 @dataclass

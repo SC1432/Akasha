@@ -324,9 +324,14 @@ def _normalise(text: str) -> str:
 
 
 def _check_quotes(change: PageChange, entry: dict, vault: Vault) -> list[str]:
-    """Every '> "quote"' on a source page must appear verbatim (ignoring whitespace) in its raw text file."""
-    if entry.get("kind") not in QUOTE_CHECKED_KINDS:
+    """Every '> "quote"' on a source page must appear verbatim (ignoring whitespace) in its raw text file,
+    or in the text `akashactl extract` made from it (slides, documents, EPUBs)."""
+    source = entry["file"] if entry.get("kind") in QUOTE_CHECKED_KINDS else None
+    if str(entry.get("text", "")).endswith(".txt"):
+        source = entry["text"]
+    if source is None:
         return []
+    entry = {**entry, "file": source}
     try:
         raw_text = _normalise((vault.root / entry["file"]).read_bytes().decode("utf-8", errors="replace"))
     except OSError:

@@ -296,7 +296,8 @@ def test_ask_never_writes():
 
 def test_ingest_isolates_source_reader():
     _, body = skill("ingest")
-    assert "akasha:source-reader" in body and "foreground" in body and "untrusted" in body
+    assert "akasha:source-reader" in body and "run_in_background: false" in body and "untrusted" in body
+    assert "readable copies of slides" in body and "`text` path" in body  # capture extracts automatically
     assert "${CLAUDE_PLUGIN_ROOT}/templates/" in body
 
 

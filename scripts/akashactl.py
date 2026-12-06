@@ -2,7 +2,8 @@
 
 Skills and agents produce write plans; this CLI validates and applies them.
 Implemented: `init`, `capture`, `apply`, `undo`, `recover`, the read-only `pending`, `search`,
-`projects`, `brief`, `course-status`, `lint`, `validate` and `hash`, and the capture and automation
+`projects`, `brief`, `course-status`, `lint`, `validate` and `hash`, `extract` (text from slides,
+documents and EPUBs), and the capture and automation
 commands `drop`, `fetch`, `bot`, `digest` and `schedule` (Phase 7), and `graph` (stats, Obsidian
 Graph view colours, a Canvas map).
 `brief` and `lint` arrive per docs/roadmap.md.
@@ -37,6 +38,8 @@ from lib import search as search_mod  # noqa: E402
 from lib import vault as vault_mod  # noqa: E402
 
 PLUGIN_ROOT = SCRIPTS_DIR.parent
+EXTRACTABLE = {".pptx", ".docx", ".epub", ".ppt", ".pps", ".pot", ".doc", ".rtf", ".xls", ".xlsx", ".odp", ".odt",
+               ".key", ".pages"}
 
 
 def plugin_version() -> str:
@@ -139,6 +142,18 @@ def cmd_capture(args: argparse.Namespace) -> int:
     elif args.dry_run:
         summary += "; dry run, nothing written"
     print(summary)
+    ex = result.extract
+    if ex is not None:
+        if args.dry_run and any(Path(e["file"]).suffix.lower() in EXTRACTABLE for e in result.new):
+            print("text will also be extracted from the new slides/documents above")
+        for p in ex.planned:
+            print(f"would extract text: {p['name']} ({p['how']})")
+        for x in ex.extracted:
+            print(f"extracted text: {x['name']} -> {x['text']}")
+        for f in ex.failed:
+            print(f"couldn't extract text: {f['name']}: {f['reason']}")
+        if ex.commit:
+            print(f"extract commit {ex.commit[:12]}")
     return 0
 
 
@@ -239,6 +254,10 @@ def cmd_pending(args: argparse.Namespace) -> int:
         return 0
     for e in waiting:
         extra = f"  fetch pending: {e.get('origin')}" if e.get("fetch") == "pending" else ""
+        if e.get("text"):
+            extra += f"  text: {e['text']}"
+        elif Path(e["file"]).suffix.lower() in EXTRACTABLE:
+            extra += "  (run akashactl extract)"
         print(f"{e['hash'][:12]}  {e.get('kind', 'other'):6}  {e.get('captured', '')}  {e['file']}  ({e.get('name', '')}){extra}")
     print(f"{len(waiting)} waiting, {len(set(manifest) & set(done))} ingested")
     return 0
@@ -396,6 +415,29 @@ def _vault_for_automation(arg: str | None):
 
     path = arg or userconfig.load().get("vault") or "."
     return vault_mod.open_vault(path)
+
+
+def cmd_extract(args: argparse.Namespace) -> int:
+    """Readable copies of captured slides, documents and EPUBs, for source-reader and the quote check."""
+    from lib import extract as extract_mod
+
+    try:
+        vault = vault_mod.open_vault(args.vault)
+        result = extract_mod.extract_pending(vault, only=args.hash, dry_run=args.dry_run)
+    except (vault_mod.VaultError, gitops.GitError, OSError, ValueError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    for p in result.planned:
+        print(f"would extract {p['hash'][:12]} {p['name']} ({p['how']})")
+    for x in result.extracted:
+        print(f"extracted {x['hash'][:12]} {x['name']} -> {x['text']}")
+    for f in result.failed:
+        print(f"failed    {f['hash'][:12]} {f['name']}: {f['reason']}")
+    if result.commit:
+        print(f"commit {result.commit[:12]}")
+    if not (result.planned or result.extracted or result.failed):
+        print("nothing to extract")
+    return 1 if result.failed else 0
 
 
 def cmd_drop(args: argparse.Namespace) -> int:
@@ -730,6 +772,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--sample", type=int, default=0, metavar="N", help="also pick N source pages for the reviewer agent")
     p.add_argument("--json", action="store_true", help="print as JSON")
     p.set_defaults(func=cmd_lint)
+
+    p = sub.add_parser("extract", help="readable text from captured slides, documents and EPUBs")
+    p.add_argument("hash", nargs="?", help="only this captured file (hash prefix)")
+    p.add_argument("--vault", default=".", help="vault root (default: current directory)")
+    p.add_argument("--dry-run", action="store_true", help="list what would be extracted; write nothing")
+    p.set_defaults(func=cmd_extract)
 
     p = sub.add_parser("drop", help="put text, a link or a file into inbox/")
     g = p.add_mutually_exclusive_group()

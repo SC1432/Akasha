@@ -15,7 +15,14 @@ Requirements:
 - Python 3.11 or newer (`python3 --version`; on macOS, `brew install python`)
 - git
 
-Akasha needs no other packages. The optional capture fetchers in Phase 7 use `yt-dlp` and `trafilatura` when they're installed.
+Akasha needs no other packages.
+
+Supported sources:
+- **Read directly:** text, Markdown, PDFs, images.
+- **Text extracted automatically:** `.pptx`, `.docx`, `.epub`.
+- **Needs LibreOffice (optional):** older `.ppt`, `.doc`, `.xls` and Keynote/Pages files are converted to PDF when LibreOffice is installed (`brew install --cask libreoffice`). Without it, export them as PDF yourself.
+
+The phone-capture fetchers use `yt-dlp` when it's installed.
 
 The repo is private, so git must be able to reach it. `gh auth login` is enough. Add the marketplace:
 
@@ -71,7 +78,8 @@ claude --plugin-dir ~/code/akasha
 | `akashactl …` | What it does |
 | --- | --- |
 | `init` | Set up a vault (what `/akasha:setup` runs); `--git-dir` keeps git history outside a Drive or iCloud folder |
-| `capture` | Copy `inbox/` files into `.raw/` under their SHA-256 (create-only) and commit |
+| `capture` | Copy `inbox/` files into `.raw/` under their SHA-256 (create-only) and commit; also extracts readable text from slides, documents and EPUBs |
+| `extract` | Run that text extraction by hand |
 | `apply <plan> [--dry-run] [--diff]` | Validate and apply a write plan as one commit |
 | `undo` | Revert the last Akasha operation (repeat to step back); refuses if you've edited those files since |
 | `recover [--dry-run]` | Clean up after an interrupted write |

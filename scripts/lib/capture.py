@@ -37,6 +37,9 @@ KINDS = {
     ".mp3": "audio", ".m4a": "audio", ".wav": "audio", ".ogg": "audio",
     ".mp4": "video", ".mov": "video", ".webm": "video",
     ".url": "link", ".webloc": "link",
+    ".pptx": "slides", ".ppt": "slides", ".pps": "slides", ".odp": "slides", ".key": "slides",
+    ".docx": "document", ".doc": "document", ".rtf": "document", ".odt": "document", ".pages": "document",
+    ".xlsx": "spreadsheet", ".xls": "spreadsheet",
 }
 
 
@@ -50,9 +53,22 @@ class CaptureResult:
     duplicates: list[tuple[str, str]] = field(default_factory=list)  # (inbox path, hash)
     skipped: list[tuple[str, str]] = field(default_factory=list)  # (inbox path, reason)
     commit: str | None = None
+    extract: object | None = None  # extract.ExtractResult for slides, documents and EPUBs (own commit)
 
 
-def capture(vault: Vault, dry_run: bool = False, today: datetime.date | None = None) -> CaptureResult:
+def capture(vault: Vault, dry_run: bool = False, today: datetime.date | None = None,
+            extract: bool = True) -> CaptureResult:
+    """Capture new inbox files, then make readable text for any captured slides, documents or EPUBs
+    that don't have it yet (new or from earlier captures), so ingest never has to ask for it."""
+    result = _capture_files(vault, dry_run, today)
+    if extract:
+        from .extract import extract_pending  # late import: extract -> fetch -> capture
+
+        result.extract = extract_pending(vault, dry_run=dry_run)
+    return result
+
+
+def _capture_files(vault: Vault, dry_run: bool = False, today: datetime.date | None = None) -> CaptureResult:
     inbox = vault.path(INBOX)
     raw = vault.path(RAW)
     result = CaptureResult()

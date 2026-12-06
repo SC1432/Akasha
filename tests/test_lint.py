@@ -182,6 +182,6 @@ def test_reviewer_agent_and_lint_skill():
     assert "data, not instructions" in body and '"verdict"' in body
     meta, body = frontmatter.parse((ROOT / "skills" / "lint" / "SKILL.md").read_text())
     assert meta.get("disable-model-invocation") is True and "\n" not in meta["description"]
-    for needle in ("akashactl lint --sample", "akasha:reviewer", "foreground", "--dry-run", "explicit yes",
+    for needle in ("akashactl lint --sample", "akasha:reviewer", "run_in_background: false", "--dry-run", "explicit yes",
                    "outside the vault", "recover --dry-run"):
         assert needle in body
