@@ -29,7 +29,7 @@ from .vault import Vault, write_atomic, write_lock
 
 __all__ = ["ExtractError", "ExtractResult", "extract_file", "extract_pending", "TEXT_FORMATS", "CONVERT_FORMATS"]
 
-from .formats import CONVERT_FORMATS, TEXT_FORMATS  # noqa: E402  (re-exported)
+from .formats import CONVERT_FORMATS, SLIDE_FORMATS, TEXT_FORMATS  # noqa: E402  (re-exported)
 
 MANIFEST = ".raw/manifest.json"
 MAX_UNZIPPED = 200 * 1024 * 1024  # refuse zip bombs
@@ -144,91 +144,198 @@ def epub_text(path: Path) -> str:
     return "\n\n".join(chapters)
 
 
-def _convert_with_libreoffice(path: Path, out_dir: Path) -> Path:
-    exe = shutil.which("soffice") or shutil.which("libreoffice")
-    if exe is None:
-        raise ExtractError(
-            f"{path.suffix} is an older or app-specific format. Open it in PowerPoint, Keynote, Word or Pages and "
-            "export it as PDF (or .pptx/.docx), then drop that file into inbox/. "
-            "Or install LibreOffice (brew install --cask libreoffice) and run akashactl extract again")
-    try:
-        done = subprocess.run([exe, "--headless", "--convert-to", "pdf", "--outdir", str(out_dir), str(path)],
-                              capture_output=True, text=True, timeout=300)
-    except subprocess.TimeoutExpired as e:
-        raise ExtractError("LibreOffice timed out converting the file") from e
-    pdf = out_dir / f"{path.stem}.pdf"
-    if done.returncode != 0 or not pdf.is_file():
-        raise ExtractError(f"LibreOffice couldn't convert it: {(done.stderr or done.stdout).strip()[:200]}")
-    return pdf
+PICTURE_TYPES = {".png", ".jpg", ".jpeg", ".gif", ".webp"}  # what Claude's Read tool can view
+MAX_PICTURES = 80
 
 
-def extract_file(path: Path) -> tuple[bytes, str]:
-    """(derived content, suffix of the derived file: '.txt' or '.pdf')."""
+def pptx_pictures(path: Path) -> dict[int, list[tuple[str, bytes]]]:
+    """Slide number -> [(media file name, bytes)] for pictures embedded on each slide."""
+    z = _open_zip(path)
+    names = set(z.namelist())
+    out: dict[int, list[tuple[str, bytes]]] = {}
+    total = 0
+    for rels in sorted((n for n in names if re.fullmatch(r"ppt/slides/_rels/slide\d+\.xml\.rels", n)), key=lambda n: _num(n[:-5])):
+        n = _num(rels[:-5])
+        for rel in ET.fromstring(z.read(rels)).iter():
+            if not str(rel.get("Type", "")).endswith("/image") or rel.get("TargetMode") == "External":
+                continue
+            target = "ppt/media/" + PurePosixPath(rel.get("Target", "")).name
+            if target in names and PurePosixPath(target).suffix.lower() in PICTURE_TYPES and total < MAX_PICTURES:
+                out.setdefault(n, []).append((PurePosixPath(target).name, z.read(target)))
+                total += 1
+    return out
+
+
+@dataclass
+class Derived:
+    """What extraction made from one raw file."""
+    text: bytes | None = None        # exact words (quote check)
+    pdf: bytes | None = None         # every page as Claude sees it (text and visuals)
+    converter: str | None = None
+    pictures: dict[str, bytes] = field(default_factory=dict)  # suffix after the raw name -> bytes
+    pdf_error: str | None = None
+
+
+def derive(path: Path) -> Derived:
+    """Readable forms of one captured file. Raises ExtractError when nothing readable can be made."""
+    from .convert import ConvertError, available, to_pdf
+
     ext = path.suffix.lower()
+    out = Derived()
     try:
         if ext == ".pptx":
-            text = pptx_text(path)
+            out.text = pptx_text(path).encode("utf-8")
         elif ext == ".docx":
-            text = docx_text(path)
+            out.text = docx_text(path).encode("utf-8")
         elif ext == ".epub":
-            text = epub_text(path)
-        elif ext in CONVERT_FORMATS:
-            with tempfile.TemporaryDirectory() as tmp:
-                pdf = _convert_with_libreoffice(path, Path(tmp))
-                return pdf.read_bytes(), ".pdf"
-        else:
+            out.text = epub_text(path).encode("utf-8")
+        elif ext not in CONVERT_FORMATS:
             raise ExtractError(f"no extractor for {ext} files")
     except (KeyError, ET.ParseError) as e:
         raise ExtractError(f"couldn't read the file's contents ({e})") from e
-    if len(text.strip()) < 20:
-        raise ExtractError("the file has almost no text (slides made of images?); export it as PDF instead")
-    return (text.strip() + "\n").encode("utf-8"), ".txt"
+
+    why_no_pdf = "no app found to render it as PDF (Keynote, PowerPoint or LibreOffice)"
+    if ext in SLIDE_FORMATS or ext in CONVERT_FORMATS:
+        if available(ext):
+            try:
+                out.pdf, out.converter = to_pdf(path)
+            except ConvertError as e:
+                out.pdf_error = why_no_pdf = str(e)  # a real failure: recorded, not retried every capture
+
+    if ext == ".pptx" and out.pdf is None:  # no PDF: give the reader the slides' pictures instead
+        listing = []
+        for n, pictures in sorted(pptx_pictures(path).items()):
+            names = []
+            for k, (media, data) in enumerate(pictures, 1):
+                suffix = f".slide{n}-{k}{PurePosixPath(media).suffix.lower()}"
+                out.pictures[suffix] = data
+                names.append(suffix)
+            listing.append((n, names))
+        if listing:
+            text = out.text.decode("utf-8")
+            for n, names in listing:
+                marker = f"## Slide {n}\n"
+                refs = "Pictures on this slide: " + ", ".join(f"{{raw}}{x}" for x in names) + "\n"
+                text = text.replace(marker, marker + refs, 1) if marker in text else text
+            out.text = text.encode("utf-8")
+
+    if out.text is not None:
+        body = out.text.decode("utf-8").strip()
+        if len(body) < 20 and out.pdf is None and not out.pictures:
+            raise ExtractError("the file has almost no text (slides made of images?); export it as PDF instead")
+        out.text = (body + "\n").encode("utf-8")
+    if out.text is None and out.pdf is None:
+        raise ExtractError(
+            f"{ext} needs an app to read it: {why_no_pdf}. Open it in Keynote, PowerPoint, Word or Pages and "
+            "export it as PDF, then drop the PDF into inbox/ (capture links it to this file). Or install "
+            "LibreOffice (brew install --cask libreoffice, or your Linux package manager) and capture again")
+    return out
 
 
-def extract_pending(vault: Vault, only: str | None = None, dry_run: bool = False) -> ExtractResult:
-    """Make readable copies for captured files that need one and don't have it yet; one commit."""
+def extract_file(path: Path) -> tuple[bytes, str]:
+    """Back-compatible single result: the PDF when one was made, else the text."""
+    d = derive(path)
+    return (d.pdf, ".pdf") if d.pdf is not None else (d.text, ".txt")
+
+
+def _needs_work(entry: dict, ext: str, converters_here: bool) -> bool:
+    if entry.get("superseded_by"):
+        return False
+    if ext in TEXT_FORMATS and not entry.get("text"):
+        return True
+    if (ext in SLIDE_FORMATS or ext in CONVERT_FORMATS) and not entry.get("pdf"):
+        # Retry a missing PDF only when a converter exists here now and hasn't already failed on this file.
+        if ext in CONVERT_FORMATS and not converters_here:
+            return not entry.get("extract_error")  # report once that it can't be read
+        return converters_here and not entry.get("pdf_error")
+    return False
+
+
+def extract_pending(vault: Vault, only: str | None = None, dry_run: bool = False,
+                    retry: bool = False) -> ExtractResult:
+    """Readable copies for captured files that need them (text and, for decks, a PDF); one commit."""
+    from .convert import available
+
     result = ExtractResult()
     manifest_path = vault.root / MANIFEST
     if not manifest_path.is_file():
         return result
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    files = manifest["files"]
+    changed = False
+    for entry in files.values():  # earlier versions stored a converted PDF under `text`
+        if str(entry.get("text", "")).endswith(".pdf"):
+            entry["pdf"] = entry.pop("text")
+            changed = True
     todo = []
-    for digest, entry in sorted(manifest["files"].items(), key=lambda kv: kv[1].get("captured", "")):
+    for digest, entry in sorted(files.items(), key=lambda kv: kv[1].get("captured", "")):
         ext = PurePosixPath(entry["file"]).suffix.lower()
-        if ((only and not digest.startswith(only)) or entry.get("text") or entry.get("superseded_by")
-                or ext not in TEXT_FORMATS | CONVERT_FORMATS):
+        if only and not digest.startswith(only):
             continue
-        how = "text" if ext in TEXT_FORMATS else "PDF via LibreOffice"
+        if retry:
+            entry.pop("pdf_error", None)
+            entry.pop("extract_error", None)
+        if ext not in TEXT_FORMATS | CONVERT_FORMATS or not _needs_work(entry, ext, bool(available(ext))):
+            continue
+        how = ("text" if ext in TEXT_FORMATS else "") + (
+            (" + PDF via " + available(ext)[0]) if available(ext) and (ext in SLIDE_FORMATS or ext in CONVERT_FORMATS)
+            else (" + pictures" if ext == ".pptx" else ""))
         if dry_run:
-            result.planned.append({"hash": digest, "name": entry.get("name"), "how": how})
+            result.planned.append({"hash": digest, "name": entry.get("name"), "how": how.strip(" +") or "check"})
         else:
             todo.append((digest, entry))
-    if dry_run or not todo:
+    if dry_run or not (todo or changed):
         return result
 
     written = []
-    with write_lock(vault, "extract", [MANIFEST] + [f"{e['file']}.txt" for _, e in todo] + [f"{e['file']}.pdf" for _, e in todo]):
+    lock_paths = [MANIFEST] + [f"{e['file']}{x}" for _, e in todo for x in (".txt", ".pdf")]
+    with write_lock(vault, "extract", lock_paths):
         for digest, entry in todo:
             raw = vault.root / entry["file"]
             try:
                 if hashlib.sha256(raw.read_bytes()).hexdigest() != digest:
                     raise ExtractError("the raw file doesn't match its hash; run akashactl lint")
-                data, suffix = extract_file(raw)
+                d = derive(raw)
             except (ExtractError, OSError) as e:
+                entry["extract_error"] = str(e)
+                changed = True
                 result.failed.append({"hash": digest, "name": entry.get("name"), "reason": str(e)})
                 continue
-            rel = f"{entry['file']}{suffix}"
-            target = vault.root / rel
-            if not target.exists():
-                with open(target, "xb") as f:  # .raw/ is create-only
-                    f.write(data)
-            entry["text"] = rel
-            written.append(rel)
-            result.extracted.append({"hash": digest, "name": entry.get("name"), "text": rel})
-        if written:
+            entry.pop("extract_error", None)
+            made = {}
+            if d.text is not None:
+                made[".txt"] = d.text.replace(b"{raw}", entry["file"].encode())
+            if d.pdf is not None:
+                made[".pdf"] = d.pdf
+            made.update(d.pictures)
+            for suffix, data in made.items():
+                rel = f"{entry['file']}{suffix}"
+                target = vault.root / rel
+                if not target.exists():
+                    with open(target, "xb") as f:  # .raw/ is create-only
+                        f.write(data)
+                written.append(rel)
+            if ".txt" in made:
+                entry["text"] = f"{entry['file']}.txt"
+            if ".pdf" in made:
+                entry["pdf"] = f"{entry['file']}.pdf"
+                entry["pdf_by"] = d.converter
+                entry.pop("pdf_error", None)
+            elif d.pdf_error:
+                entry["pdf_error"] = d.pdf_error
+            if d.pictures:
+                entry["pictures"] = [f"{entry['file']}{x}" for x in d.pictures]
+            changed = True
+            result.extracted.append({"hash": digest, "name": entry.get("name"),
+                                     "text": entry.get("pdf") or entry.get("text"),
+                                     "how": ", ".join(k for k, v in (("text", ".txt" in made), (f"PDF via {d.converter}", ".pdf" in made),
+                                                                     (f"{len(d.pictures)} pictures", bool(d.pictures))) if v)})
+        if changed:
             write_atomic(manifest_path, (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode())
-            n = len(written)
-            result.commit = gitops.commit_paths(vault.root, [*written, MANIFEST],
-                                                f"akasha: extract text from {n} file{'s' * (n != 1)}", "extract",
-                                                "\n".join(f"- {x['name']} -> {x['text']}" for x in result.extracted))
+            n = len(result.extracted)
+            result.commit = gitops.commit_paths(
+                vault.root, [*written, MANIFEST],
+                f"akasha: extract readable copies of {n} file{'s' * (n != 1)}" if n else "akasha: extract: record problems",
+                "extract", "\n".join(f"- {x['name']}: {x['how']}" for x in result.extracted)
+                + "".join(f"\n- {f['name']}: {f['reason']}" for f in result.failed))
     return result

@@ -17,10 +17,13 @@ Requirements:
 
 Akasha needs no other packages.
 
+Supported platforms: macOS and Linux. On Windows, run it under WSL (native Windows is untested).
+
 Supported sources:
 - **Read directly:** text, Markdown, PDFs, images.
 - **Text extracted automatically:** `.pptx`, `.docx`, `.epub`.
-- **Needs LibreOffice (optional):** older `.ppt`, `.doc`, `.xls` and Keynote/Pages files are converted to PDF when LibreOffice is installed (`brew install --cask libreoffice`). Without it, export them as PDF yourself.
+- **Slide decks are also converted to PDF,** so the reader sees diagrams and layout, not just words. Akasha uses an app you already have: Keynote, then PowerPoint, then LibreOffice on macOS; PowerPoint, then LibreOffice on Windows; LibreOffice on Linux. macOS asks once for permission to let your terminal control Keynote. Without any of them, `.pptx` falls back to its text plus the pictures on each slide. Set `AKASHA_CONVERTERS` (e.g. `soffice`) to choose the order.
+- **Older `.ppt`, `.doc`, `.xls` and Keynote/Pages files** need one of those apps to be converted; otherwise export them as PDF yourself and Akasha links the export to the original.
 
 The phone-capture fetchers use `yt-dlp` when it's installed.
 
@@ -79,7 +82,7 @@ claude --plugin-dir ~/code/akasha
 | --- | --- |
 | `init` | Set up a vault (what `/akasha:setup` runs); `--git-dir` keeps git history outside a Drive or iCloud folder |
 | `capture` | Copy `inbox/` files into `.raw/` under their SHA-256 (create-only) and commit; also extracts readable text from slides, documents and EPUBs |
-| `extract` | Run that text extraction by hand |
+| `extract [--retry]` | Run that extraction and PDF conversion by hand; `--retry` retries failed conversions |
 | `supersede <old> <new>` | Mark an unreadable original (e.g. an old `.ppt`) as replaced by its export. Automatic when the export has the same name |
 | `apply <plan> [--dry-run] [--diff]` | Validate and apply a write plan as one commit |
 | `undo` | Revert the last Akasha operation (repeat to step back); refuses if you've edited those files since |

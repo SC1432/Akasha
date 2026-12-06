@@ -152,7 +152,7 @@ def cmd_capture(args: argparse.Namespace) -> int:
         for p in ex.planned:
             print(f"would extract text: {p['name']} ({p['how']})")
         for x in ex.extracted:
-            print(f"extracted text: {x['name']} -> {x['text']}")
+            print(f"readable copies of {x['name']}: {x['how']}")
         for f in ex.failed:
             print(f"couldn't extract text: {f['name']}: {f['reason']}")
         if ex.commit:
@@ -260,8 +260,14 @@ def cmd_pending(args: argparse.Namespace) -> int:
         if e.get("replaces"):
             replaced = manifest.get(e["replaces"], {})
             extra += f"  replaces {replaced.get('name', e['replaces'][:12])}"
+        if e.get("pdf"):
+            extra += f"  pdf: {e['pdf']}"
         if e.get("text"):
             extra += f"  text: {e['text']}"
+        if e.get("pictures"):
+            extra += f"  pictures: {len(e['pictures'])}"
+        elif e.get("extract_error"):
+            extra += f"  unreadable: {e['extract_error'][:80]}"
         elif Path(e["file"]).suffix.lower() in EXTRACTABLE:
             extra += "  (run akashactl extract)"
         print(f"{e['hash'][:12]}  {e.get('kind', 'other'):6}  {e.get('captured', '')}  {e['file']}  ({e.get('name', '')}){extra}")
@@ -429,14 +435,14 @@ def cmd_extract(args: argparse.Namespace) -> int:
 
     try:
         vault = vault_mod.open_vault(args.vault)
-        result = extract_mod.extract_pending(vault, only=args.hash, dry_run=args.dry_run)
+        result = extract_mod.extract_pending(vault, only=args.hash, dry_run=args.dry_run, retry=args.retry)
     except (vault_mod.VaultError, gitops.GitError, OSError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
     for p in result.planned:
         print(f"would extract {p['hash'][:12]} {p['name']} ({p['how']})")
     for x in result.extracted:
-        print(f"extracted {x['hash'][:12]} {x['name']} -> {x['text']}")
+        print(f"extracted {x['hash'][:12]} {x['name']}: {x['how']}")
     for f in result.failed:
         print(f"failed    {f['hash'][:12]} {f['name']}: {f['reason']}")
     if result.commit:
@@ -801,6 +807,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("hash", nargs="?", help="only this captured file (hash prefix)")
     p.add_argument("--vault", default=".", help="vault root (default: current directory)")
     p.add_argument("--dry-run", action="store_true", help="list what would be extracted; write nothing")
+    p.add_argument("--retry", action="store_true", help="try again files whose conversion failed before")
     p.set_defaults(func=cmd_extract)
 
     p = sub.add_parser("supersede", help="mark a captured file as replaced by another, e.g. a .ppt by its PDF export")

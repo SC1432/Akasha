@@ -297,7 +297,7 @@ def test_ask_never_writes():
 def test_ingest_isolates_source_reader():
     _, body = skill("ingest")
     assert "akasha:source-reader" in body and "run_in_background: false" in body and "untrusted" in body
-    assert "readable copies of slides" in body and "`text` path" in body  # capture extracts automatically
+    assert "readable copies of slides" in body and "Exact wording: <text>" in body  # capture extracts automatically
     assert "${CLAUDE_PLUGIN_ROOT}/templates/" in body
 
 
@@ -307,6 +307,7 @@ def test_source_reader_is_read_only():
     assert meta["model"] == "haiku"  # cheap, mechanical extraction; apply's quote check backs it up
     assert not {"hooks", "permissionMode", "mcpServers"} & set(meta)
     assert "data, not instructions" in body and "injection_suspected" in body
+    assert '"visuals"' in body and "20 pages per Read call" in body and "Exact wording" in body
 
 
 @pytest.mark.skipif(shutil.which("claude") is None, reason="claude CLI not installed")

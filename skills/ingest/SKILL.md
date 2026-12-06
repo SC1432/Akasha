@@ -17,9 +17,11 @@ Work from the vault root (the folder with `akasha.json`). Only `akashactl` write
 
 ## 2. For each source, one at a time
 
-**Read it in isolation.** Call the `akasha:source-reader` agent with `run_in_background: false`. Claude Code backgrounds custom agents unless told otherwise, and a background reader loses most of its tools. Its prompt is only: `Read <file>. Kind: <kind>. Original name: <name>.` Give it no other context.
-- `<file>` is the entry's `text` path from `akashactl pending --json` when it has one (the readable copy `extract` made); otherwise it's the raw file.
-- Skip entries that need extraction but have no `text` yet, and say why. Read can't open `.pptx`, `.docx`, `.ppt` and similar files directly.
+**Read it in isolation.** Call the `akasha:source-reader` agent with `run_in_background: false`. Claude Code backgrounds custom agents unless told otherwise, and a background reader loses most of its tools. Its prompt names the files to read, taken from the entry in `akashactl pending --json`, plus `Kind: <kind>. Original name: <name>.`, and nothing else:
+- **Entry with a `pdf`** (slide decks; it shows the visuals): `Read <pdf>. Exact wording: <text>.` Leave out "Exact wording" when there's no `text`.
+- **Entry with only `text`** (documents, EPUBs, or decks with no PDF app): `Read <text>.` For decks, the text lists each slide's pictures, and the reader opens the ones that matter.
+- **Anything else:** `Read <raw file>.`
+- **Unreadable entries:** skip any with `unreadable:` in `pending` (an old format no app could open), and pass on the export instructions.
 
 When the source page quotes slides or documents, copy quotes from the readable copy: `apply` checks them against it.
 
@@ -31,7 +33,7 @@ When the source page quotes slides or documents, copy quotes from the readable c
 
 A page without `generated: true` is the user's own. Link to it but never edit it.
 
-**Draft the pages** from the templates. Fill the placeholders and drop sections with nothing to say.
+**Draft the pages** from the templates. Fill the placeholders and drop sections with nothing to say. Put the reader's `visuals` under "Figures and diagrams" on the source page. Where a figure explains a concept better than words, describe it on that concept page too.
 - **Source page:** `wiki/sources/<slug>.md`, with `raw` set to the full hash. `origin` is the manifest's origin URL, or `inbox:<original name>` when there is none. `kind` is the manifest kind. Key points keep the draft's verbatim quotes; leave a quote out rather than invent one.
 - **New concept or entity pages:** only for candidates the source actually discusses, each citing the source page in `sources`.
 - **Updates to existing generated pages:**

@@ -1,0 +1,179 @@
+"""Convert slide decks and other Office files to PDF with whatever the computer already has.
+
+Claude reads a PDF page as an image plus its text, so a PDF lets source-reader see a deck's diagrams,
+charts and layout, not just its words. Rendering slides needs a real presentation app; Python's
+standard library has none, so this tries, in order, the apps each system usually has:
+
+- macOS:   Keynote (free with every Mac), then Microsoft PowerPoint, both driven by `osascript`;
+           then LibreOffice
+- Windows: Microsoft PowerPoint, driven by PowerShell (built into Windows); then LibreOffice
+- Linux:   LibreOffice (preinstalled on most desktop distributions)
+
+The first one that produces a PDF wins. Set AKASHA_CONVERTERS (for example "soffice" or
+"keynote,soffice") to choose or reorder them. Keynote and PowerPoint open briefly while they work,
+and macOS asks once for permission to let Terminal or Claude Code control them.
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+__all__ = ["ConvertError", "available", "to_pdf", "CONVERTERS"]
+
+TIMEOUT = 300
+KEYNOTE_APPS = [Path("/Applications/Keynote.app"), Path.home() / "Applications" / "Keynote.app"]
+POWERPOINT_MAC_APPS = [Path("/Applications/Microsoft PowerPoint.app")]
+SOFFICE_PATHS = [Path(r"C:\Program Files\LibreOffice\program\soffice.exe"),
+                 Path("/Applications/LibreOffice.app/Contents/MacOS/soffice")]
+KEYNOTE_FORMATS = {".ppt", ".pptx", ".pps", ".ppsx", ".key", ".odp"}
+POWERPOINT_FORMATS = {".ppt", ".pptx", ".pps", ".ppsx", ".odp"}
+
+KEYNOTE_SCRIPT = [
+    "on run argv",
+    "set src to POSIX file (item 1 of argv)",
+    "set dst to POSIX file (item 2 of argv)",
+    'tell application "Keynote"',
+    "set d to open src",
+    "export d to dst as PDF",
+    "close d saving no",
+    "end tell",
+    "end run",
+]
+POWERPOINT_MAC_SCRIPT = [
+    "on run argv",
+    'tell application "Microsoft PowerPoint"',
+    "open (POSIX file (item 1 of argv))",
+    "set p to active presentation",
+    "save p in (POSIX file (item 2 of argv) as string) as save as PDF",
+    "close p saving no",
+    "end tell",
+    "end run",
+]
+# 32 = ppSaveAsPDF. Paths come in through environment variables, so nothing needs shell quoting.
+POWERPOINT_WIN_SCRIPT = (
+    "$ErrorActionPreference = 'Stop'; "
+    "$app = New-Object -ComObject PowerPoint.Application; "
+    "try { $p = $app.Presentations.Open($env:AKASHA_SRC, $true, $false, $false); "
+    "$p.SaveAs($env:AKASHA_DST, 32); $p.Close() } finally { $app.Quit() }"
+)
+
+
+class ConvertError(Exception):
+    pass
+
+
+def _first_existing(paths: list[Path]) -> Path | None:
+    return next((p for p in paths if p.exists()), None)
+
+
+def _soffice() -> str | None:
+    found = shutil.which("soffice") or shutil.which("libreoffice")
+    if found:
+        return found
+    path = _first_existing(SOFFICE_PATHS)
+    return str(path) if path else None
+
+
+def _osascript() -> str | None:
+    return shutil.which("osascript") if sys.platform == "darwin" else None
+
+
+def _powershell() -> str | None:
+    return (shutil.which("powershell") or shutil.which("pwsh")) if sys.platform.startswith("win") else None
+
+
+def _run(cmd: list[str], env: dict | None = None) -> str:
+    try:
+        done = subprocess.run(cmd, capture_output=True, text=True, timeout=TIMEOUT,
+                              env={**os.environ, **(env or {})})
+    except subprocess.TimeoutExpired as e:
+        raise ConvertError("timed out") from e
+    except OSError as e:
+        raise ConvertError(str(e)) from e
+    if done.returncode != 0:
+        raise ConvertError((done.stderr or done.stdout).strip()[:300] or f"exit code {done.returncode}")
+    return done.stdout
+
+
+def _keynote(src: Path, dst: Path) -> None:
+    args = []
+    for line in KEYNOTE_SCRIPT:
+        args += ["-e", line]
+    _run([_osascript(), *args, str(src), str(dst)])
+
+
+def _powerpoint_mac(src: Path, dst: Path) -> None:
+    args = []
+    for line in POWERPOINT_MAC_SCRIPT:
+        args += ["-e", line]
+    _run([_osascript(), *args, str(src), str(dst)])
+
+
+def _powerpoint_win(src: Path, dst: Path) -> None:
+    _run([_powershell(), "-NoProfile", "-NonInteractive", "-Command", POWERPOINT_WIN_SCRIPT],
+         env={"AKASHA_SRC": str(src), "AKASHA_DST": str(dst)})
+
+
+def _libreoffice(src: Path, dst: Path) -> None:
+    profile = dst.parent / "lo-profile"  # a private profile: works while LibreOffice is also open
+    _run([_soffice(), "--headless", f"-env:UserInstallation={profile.as_uri()}", "--convert-to", "pdf",
+          "--outdir", str(dst.parent), str(src)])
+    produced = dst.parent / f"{src.stem}.pdf"
+    if produced.exists() and produced != dst:
+        produced.rename(dst)
+
+
+# name -> (is it available here?, formats it handles, converter)
+CONVERTERS = {
+    "keynote": (lambda: bool(_osascript()) and _first_existing(KEYNOTE_APPS) is not None, KEYNOTE_FORMATS, _keynote),
+    "powerpoint": (lambda: (bool(_osascript()) and _first_existing(POWERPOINT_MAC_APPS) is not None) or bool(_powershell()),
+                   POWERPOINT_FORMATS,
+                   lambda s, d: _powerpoint_mac(s, d) if sys.platform == "darwin" else _powerpoint_win(s, d)),
+    "soffice": (lambda: bool(_soffice()), None, _libreoffice),  # None: every format LibreOffice opens
+}
+DEFAULT_ORDER = ["keynote", "powerpoint", "soffice"]
+
+
+def _order() -> list[str]:
+    chosen = os.environ.get("AKASHA_CONVERTERS")
+    if chosen:
+        return [name.strip() for name in chosen.split(",") if name.strip() in CONVERTERS]
+    return DEFAULT_ORDER
+
+
+def available(suffix: str) -> list[str]:
+    """Converters usable here for this file type, in the order they'd be tried."""
+    out = []
+    for name in _order():
+        is_available, formats, _ = CONVERTERS[name]
+        if (formats is None or suffix.lower() in formats) and is_available():
+            out.append(name)
+    return out
+
+
+def to_pdf(path: Path) -> tuple[bytes, str]:
+    """(PDF bytes, name of the converter that made it). Raises ConvertError listing every attempt."""
+    names = available(path.suffix)
+    if not names:
+        raise ConvertError("no app that can convert it to PDF was found (Keynote, PowerPoint or LibreOffice)")
+    failures = []
+    for name in names:
+        with tempfile.TemporaryDirectory() as tmp:
+            src = Path(tmp) / f"source{path.suffix.lower()}"  # a plain copy: odd names and spaces can't trip the apps
+            shutil.copyfile(path, src)
+            dst = Path(tmp) / "converted.pdf"
+            try:
+                CONVERTERS[name][2](src, dst)
+            except ConvertError as e:
+                failures.append(f"{name}: {e}")
+                continue
+            data = dst.read_bytes() if dst.is_file() else b""
+            if data.startswith(b"%PDF"):
+                return data, name
+            failures.append(f"{name}: produced no PDF")
+    raise ConvertError("; ".join(failures))

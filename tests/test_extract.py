@@ -113,33 +113,145 @@ def test_bad_and_empty_files(tmp_path):
         ex.extract_file(empty)
 
 
-def test_legacy_without_libreoffice(tmp_path, monkeypatch):
-    monkeypatch.setenv("PATH", "/nonexistent")
-    f = tmp_path / "Topic 17.ppt"
-    f.write_bytes(b"\xd0\xcf\x11\xe0 old binary")
-    with pytest.raises(ex.ExtractError, match="export it as PDF.*brew install --cask libreoffice"):
-        ex.extract_file(f)
+def fake_tool(bindir, name, body):
+    tool = bindir / name
+    tool.write_text(f"#!{sys.executable}\n" + body)
+    tool.chmod(0o755)
+    return tool
 
 
 @pytest.fixture
-def fake_soffice(tmp_path, monkeypatch):
-    bindir = tmp_path / "soffice-bin"
-    bindir.mkdir()
-    (bindir / "soffice").write_text(f"""#!{sys.executable}
-import sys, pathlib
+def fake_bin(tmp_path, monkeypatch):
+    """A PATH with python3 and git only, plus whatever fake converters a test adds."""
+    d = Path(python_only_path(tmp_path))
+    monkeypatch.setenv("PATH", str(d))
+    monkeypatch.setattr("lib.convert.SOFFICE_PATHS", [])
+    return d
+
+
+SOFFICE = """import sys, pathlib
 args = sys.argv[1:]
 out = pathlib.Path(args[args.index("--outdir") + 1]); src = pathlib.Path(args[-1])
-(out / (src.stem + ".pdf")).write_bytes(b"%PDF-1.4 converted " + src.name.encode())
-""")
-    (bindir / "soffice").chmod(0o755)
-    monkeypatch.setenv("PATH", f"{bindir}{os.pathsep}{os.environ['PATH']}")
+assert any(a.startswith("-env:UserInstallation=") for a in args)
+(out / (src.stem + ".pdf")).write_bytes(b"%PDF-1.4 by soffice from " + src.suffix.encode())
+"""
+
+
+@pytest.fixture
+def fake_soffice(fake_bin):
+    fake_tool(fake_bin, "soffice", SOFFICE)
+    return fake_bin
 
 
 def test_legacy_with_libreoffice(tmp_path, fake_soffice):
     f = tmp_path / "Topic 18 Shorelines.ppt"
     f.write_bytes(b"\xd0\xcf\x11\xe0 old binary")
-    data, suffix = ex.extract_file(f)
-    assert suffix == ".pdf" and data.startswith(b"%PDF-1.4 converted Topic 18 Shorelines.ppt")
+    d = ex.derive(f)
+    assert d.text is None and d.pdf.startswith(b"%PDF-1.4 by soffice from .ppt") and d.converter == "soffice"
+
+
+def test_pptx_gets_text_and_pdf(tmp_path, fake_soffice):
+    f = tmp_path / "CH04.pptx"
+    make_pptx(f, [["Wind and deserts", "Deflation removes fine particles"]])
+    d = ex.derive(f)
+    assert d.text.startswith(b"## Slide 1") and d.pdf.startswith(b"%PDF") and d.pictures == {}
+
+
+def make_pptx_with_pictures(path):
+    make_pptx(path, [["Dunes", "Barchan dunes form with limited sand"], ["Shorelines", "Wave refraction"]])
+    rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image"
+    with zipfile.ZipFile(path, "a") as z:
+        z.writestr("ppt/media/image1.png", b"\x89PNG dune photo")
+        z.writestr("ppt/media/image2.emf", b"vector Read can't show")
+        z.writestr("ppt/slides/_rels/slide1.xml.rels",
+                   f'<Relationships><Relationship Id="rId2" Type="{rel}" Target="../media/image1.png"/>'
+                   f'<Relationship Id="rId3" Type="{rel}" Target="../media/image2.emf"/></Relationships>')
+
+
+def test_pptx_without_converter_gets_pictures(tmp_path, fake_bin):
+    f = tmp_path / "deck.pptx"
+    make_pptx_with_pictures(f)
+    d = ex.derive(f)
+    assert d.pdf is None and d.pdf_error is None  # "no app" isn't recorded as a failure, so it's retried later
+    assert d.pictures == {".slide1-1.png": b"\x89PNG dune photo"}
+    assert "## Slide 1\nPictures on this slide: {raw}.slide1-1.png\n" in d.text.decode()
+
+
+# --- the conversion chain -------------------------------------------------------------------
+
+
+def test_chain_order_and_fallthrough(tmp_path, fake_bin, monkeypatch):
+    from lib import convert as cv
+
+    monkeypatch.setattr(cv.sys, "platform", "darwin")
+    app = tmp_path / "Keynote.app"
+    app.mkdir()
+    monkeypatch.setattr(cv, "KEYNOTE_APPS", [app])
+    monkeypatch.setattr(cv, "POWERPOINT_MAC_APPS", [])
+    fake_tool(fake_bin, "osascript", "import sys; sys.stderr.write('Not authorized to send Apple events to Keynote.'); sys.exit(1)")
+    fake_tool(fake_bin, "soffice", SOFFICE)
+    assert cv.available(".pptx") == ["keynote", "soffice"]
+    f = tmp_path / "deck.pptx"
+    make_pptx(f, [["x" * 30]])
+    data, used = cv.to_pdf(f)
+    assert used == "soffice" and data.startswith(b"%PDF")  # Keynote refused, LibreOffice took over
+    monkeypatch.setenv("AKASHA_CONVERTERS", "keynote")
+    with pytest.raises(cv.ConvertError, match="keynote: Not authorized to send Apple events"):
+        cv.to_pdf(f)
+
+
+def test_keynote_script(tmp_path, fake_bin, monkeypatch):
+    from lib import convert as cv
+
+    monkeypatch.setattr(cv.sys, "platform", "darwin")
+    monkeypatch.setattr(cv, "KEYNOTE_APPS", [tmp_path])
+    fake_tool(fake_bin, "osascript", """import sys, pathlib
+args = sys.argv[1:]
+script = "\\n".join(args[i + 1] for i, a in enumerate(args) if a == "-e")
+assert 'tell application "Keynote"' in script and "export d to dst as PDF" in script
+src, dst = args[-2], args[-1]
+assert pathlib.Path(src).name == "source.pptx"  # a plain copy, whatever the original was called
+pathlib.Path(dst).write_bytes(b"%PDF-1.7 keynote")
+""")
+    f = tmp_path / "Topic 17 Wind & Deserts (final).pptx"
+    make_pptx(f, [["x" * 30]])
+    assert cv.to_pdf(f) == (b"%PDF-1.7 keynote", "keynote")
+
+
+def test_powerpoint_on_windows(tmp_path, fake_bin, monkeypatch):
+    from lib import convert as cv
+
+    monkeypatch.setattr(cv.sys, "platform", "win32")
+    # shutil.which switches to Windows-only code under win32, so point the lookup at the fake directly.
+    monkeypatch.setattr(cv, "_powershell", lambda: str(fake_bin / "powershell"))
+    monkeypatch.setattr(cv, "_soffice", lambda: None)
+    fake_tool(fake_bin, "powershell", """import os, sys, pathlib
+cmd = sys.argv[sys.argv.index("-Command") + 1]
+assert "PowerPoint.Application" in cmd and "SaveAs($env:AKASHA_DST, 32)" in cmd
+assert pathlib.Path(os.environ["AKASHA_SRC"]).is_file()
+pathlib.Path(os.environ["AKASHA_DST"]).write_bytes(b"%PDF-1.5 powerpoint")
+""")
+    assert cv.available(".ppt") == ["powerpoint"]
+    f = tmp_path / "old.ppt"
+    f.write_bytes(b"\xd0\xcf\x11\xe0")
+    assert cv.to_pdf(f) == (b"%PDF-1.5 powerpoint", "powerpoint")
+
+
+def test_no_converter_message(tmp_path, fake_bin):
+    f = tmp_path / "old.ppt"
+    f.write_bytes(b"\xd0\xcf\x11\xe0")
+    with pytest.raises(ex.ExtractError, match="Keynote, PowerPoint or LibreOffice.*export it as PDF"):
+        ex.derive(f)
+
+
+def test_converter_output_must_be_pdf(tmp_path, fake_bin):
+    from lib import convert as cv
+
+    fake_tool(fake_bin, "soffice", SOFFICE.replace('b"%PDF-1.4 by soffice from "', 'b"not a pdf "'))
+    f = tmp_path / "x.ppt"
+    f.write_bytes(b"\xd0\xcf\x11\xe0")
+    with pytest.raises(cv.ConvertError, match="produced no PDF"):
+        cv.to_pdf(f)
 
 
 # --- extract in a vault ---------------------------------------------------------------------
@@ -157,28 +269,6 @@ def decks(fixture_vault, fake_soffice):
     return fixture_vault, v
 
 
-def test_capture_extracts_automatically(fixture_vault, fake_soffice):
-    """New slides get text in the same capture run; earlier captures without text are caught up too."""
-    inbox = fixture_vault / "inbox"
-    make_pptx(inbox / "CH04.pptx", [["Wind and deserts", "Deflation removes fine particles"]])
-    v = vault_mod.open_vault(fixture_vault)
-    first = cap.capture(v)
-    assert [x["name"] for x in first.extract.extracted] == ["CH04.pptx"] and first.extract.commit
-    (inbox / "Topic 18 Shorelines.ppt").write_bytes(b"\xd0\xcf\x11\xe0 old binary 18")
-    cap.capture(v, extract=False)  # captured without text, as by an older akashactl
-    nothing_new = cap.capture(v)
-    assert nothing_new.new == [] and [x["name"] for x in nothing_new.extract.extracted] == ["Topic 18 Shorelines.ppt"]
-    assert cap.capture(v).extract.extracted == []  # idempotent
-
-
-def test_capture_cli_reports_extraction(fixture_vault, fake_soffice, tmp_path):
-    make_pptx(fixture_vault / "inbox" / "CH04.pptx", [["Wind and deserts", "Deflation removes fine particles"]])
-    dry = run("capture", "--dry-run", cwd=fixture_vault)
-    assert "text will also be extracted" in dry.stdout
-    out = run("capture", cwd=fixture_vault)
-    assert out.returncode == 0 and "extracted text: CH04.pptx -> .raw/" in out.stdout and "extract commit " in out.stdout
-
-
 def entries(vault):
     return {e["name"]: e for e in json.loads((vault / ".raw/manifest.json").read_text())["files"].values()}
 
@@ -192,25 +282,67 @@ def test_capture_kinds(decks):
 def test_extract_pending_commit_and_idempotent(decks):
     vault, v = decks
     dry = ex.extract_pending(v, dry_run=True)
-    assert {p["name"] for p in dry.planned} == {"CH04.pptx", "Topic 17 Wind and Deserts.ppt", "lab.docx"}
+    assert {(p["name"], p["how"]) for p in dry.planned} == {
+        ("CH04.pptx", "text + PDF via soffice"), ("Topic 17 Wind and Deserts.ppt", "PDF via soffice"), ("lab.docx", "text")}
     res = ex.extract_pending(v)
     assert not res.failed and len(res.extracted) == 3
     e = entries(vault)
-    assert e["CH04.pptx"]["text"] == e["CH04.pptx"]["file"] + ".txt"
-    assert e["Topic 17 Wind and Deserts.ppt"]["text"].endswith(".ppt.pdf")
-    assert (vault / e["CH04.pptx"]["text"]).read_text().startswith("## Slide 1")
+    deck = e["CH04.pptx"]
+    assert deck["text"] == deck["file"] + ".txt" and deck["pdf"] == deck["file"] + ".pdf" and deck["pdf_by"] == "soffice"
+    assert (vault / deck["text"]).read_text().startswith("## Slide 1")
+    assert e["Topic 17 Wind and Deserts.ppt"]["pdf"].endswith(".ppt.pdf") and "text" not in e["Topic 17 Wind and Deserts.ppt"]
+    assert "pdf" not in e["lab.docx"]  # documents: text only
     assert "Akasha-Operation: extract" in git(vault, "log", "-1", "--format=%B")
     assert git(vault, "status", "--porcelain", "--", ".raw") == ""
     again = ex.extract_pending(v)
     assert not (again.extracted or again.failed) and again.commit is None
 
 
-def test_extract_failure_leaves_others(decks, monkeypatch, tmp_path):
+def test_no_converter_then_converter_appears(fixture_vault, fake_bin):
+    inbox = fixture_vault / "inbox"
+    make_pptx_with_pictures(inbox / "CH04.pptx")
+    (inbox / "Topic 17.ppt").write_bytes(b"\xd0\xcf\x11\xe0 old")
+    v = vault_mod.open_vault(fixture_vault)
+    first = cap.capture(v)
+    assert [f["name"] for f in first.extract.failed] == ["Topic 17.ppt"]
+    e = entries(fixture_vault)
+    deck = e["CH04.pptx"]
+    assert "pdf" not in deck and deck["pictures"] == [deck["file"] + ".slide1-1.png"]
+    assert f"Pictures on this slide: {deck['file']}.slide1-1.png" in (fixture_vault / deck["text"]).read_text()
+    assert "unreadable" not in e["Topic 17.ppt"] and e["Topic 17.ppt"]["extract_error"]
+    quiet = cap.capture(v)  # reported once, not on every capture
+    assert not quiet.extract.failed and not quiet.extract.extracted
+    fake_tool(fake_bin, "soffice", SOFFICE)  # the user installs LibreOffice
+    later = cap.capture(v)
+    assert {x["name"] for x in later.extract.extracted} == {"CH04.pptx", "Topic 17.ppt"}
+    e = entries(fixture_vault)
+    assert e["CH04.pptx"]["pdf"] and e["Topic 17.ppt"]["pdf"] and "extract_error" not in e["Topic 17.ppt"]
+
+
+def test_failed_conversion_recorded_and_retry(fixture_vault, fake_bin):
+    fake_tool(fake_bin, "soffice", "import sys; sys.stderr.write('source file could not be loaded'); sys.exit(1)")
+    make_pptx(fixture_vault / "inbox" / "CH04.pptx", [["Wind and deserts", "Deflation removes fine particles"]])
+    v = vault_mod.open_vault(fixture_vault)
+    cap.capture(v)
+    deck = entries(fixture_vault)["CH04.pptx"]
+    assert deck["text"] and "pdf" not in deck and "could not be loaded" in deck["pdf_error"]
+    assert not cap.capture(v).extract.extracted  # not retried on every capture
+    fake_tool(fake_bin, "soffice", SOFFICE)
+    assert ex.extract_pending(v, retry=True).extracted
+    assert entries(fixture_vault)["CH04.pptx"]["pdf"]
+
+
+def test_old_manifest_pdf_in_text_field_migrated(decks):
     vault, v = decks
-    monkeypatch.setenv("PATH", python_only_path(tmp_path))  # no soffice: the .ppt fails, the rest succeed
-    res = ex.extract_pending(v)
-    assert [f["name"] for f in res.failed] == ["Topic 17 Wind and Deserts.ppt"]
-    assert {x["name"] for x in res.extracted} == {"CH04.pptx", "lab.docx"}
+    path = vault / ".raw/manifest.json"
+    data = json.loads(path.read_text())
+    h, entry = next((h, e) for h, e in data["files"].items() if e["name"] == "Topic 17 Wind and Deserts.ppt")
+    (vault / (entry["file"] + ".pdf")).write_bytes(b"%PDF old style")
+    entry["text"] = entry["file"] + ".pdf"
+    path.write_text(json.dumps(data))
+    ex.extract_pending(v)
+    e = entries(vault)["Topic 17 Wind and Deserts.ppt"]
+    assert e["pdf"].endswith(".ppt.pdf") and "text" not in e
 
 
 def test_quote_check_uses_extracted_text(decks):
@@ -219,32 +351,51 @@ def test_quote_check_uses_extracted_text(decks):
     e = entries(vault)["CH04.pptx"]
     s = schema.load()
 
-    def plan(quote):
+    def plan(quote, path="wiki/sources/ch04.md"):
         page = (f'---\ntype: source\ntitle: CH04\nstatus: ingested\ncreated: 2026-12-06\nupdated: 2026-12-06\ntags: []\n'
                 f'generated: true\nraw: "{e["hash"]}"\norigin: "inbox:CH04.pptx"\nkind: slides\n---\n# CH04\n\n'
                 f'- Point\n  > "{quote}"\n')
-        return {"operation": "ingest", "log": "x", "pages": [{"action": "create", "path": "wiki/sources/ch04.md", "content": page}]}
+        return {"operation": "ingest", "log": "x", "pages": [{"action": "create", "path": path, "content": page}]}
 
-    apply_mod.apply_plan(plan_mod.validate_plan(plan("Deflation removes fine particles"), v, s), v, s)
-    v2 = vault_mod.open_vault(vault)
+    assert plan_mod.validate_plan(plan("Deflation removes fine particles"), v, s)
     with pytest.raises(plan_mod.PlanError, match="quote not found verbatim"):
-        bad = plan("Deflation removes all particles")
-        bad["pages"][0]["path"] = "wiki/sources/ch04-again.md"
-        apply_mod_undo = __import__("lib.undo", fromlist=["undo"]).undo
-        apply_mod_undo(v2)
-        plan_mod.validate_plan(bad, v2, s)
+        plan_mod.validate_plan(plan("Deflation removes all particles"), v, s)
 
 
-def test_cli_extract_and_pending(decks, tmp_path):
+def test_capture_extracts_automatically(fixture_vault, fake_soffice):
+    inbox = fixture_vault / "inbox"
+    make_pptx(inbox / "CH04.pptx", [["Wind and deserts", "Deflation removes fine particles"]])
+    v = vault_mod.open_vault(fixture_vault)
+    first = cap.capture(v)
+    assert [x["name"] for x in first.extract.extracted] == ["CH04.pptx"] and first.extract.commit
+    (inbox / "Topic 18 Shorelines.ppt").write_bytes(b"\xd0\xcf\x11\xe0 old binary 18")
+    cap.capture(v, extract=False)
+    nothing_new = cap.capture(v)
+    assert nothing_new.new == [] and [x["name"] for x in nothing_new.extract.extracted] == ["Topic 18 Shorelines.ppt"]
+    assert cap.capture(v).extract.extracted == []
+
+
+def test_capture_cli_reports_extraction(fixture_vault, fake_soffice):
+    make_pptx(fixture_vault / "inbox" / "CH04.pptx", [["Wind and deserts", "Deflation removes fine particles"]])
+    env = {"PATH": os.environ["PATH"]}
+    dry = run("capture", "--dry-run", cwd=fixture_vault, env=env)
+    assert "text will also be extracted" in dry.stdout
+    out = run("capture", cwd=fixture_vault, env=env)
+    assert out.returncode == 0 and "readable copies of CH04.pptx: text, PDF via soffice" in out.stdout
+    assert "extract commit " in out.stdout
+
+
+def test_cli_extract_and_pending(decks, fake_bin):
     vault, _ = decks
-    out = run("pending", cwd=vault)
+    env = {"PATH": os.environ["PATH"]}
+    out = run("pending", cwd=vault, env=env)
     assert "CH04.pptx)  (run akashactl extract)" in out.stdout
-    no_office = {"PATH": python_only_path(tmp_path)}
-    out = run("extract", cwd=vault, env=no_office)
+    (fake_bin / "soffice").unlink()  # no converter: the .ppt can't be read
+    out = run("extract", cwd=vault, env=env)
     assert out.returncode == 1 and "failed" in out.stdout and "extracted" in out.stdout and "commit " in out.stdout
-    assert "brew install --cask libreoffice" in out.stdout
-    assert "text: .raw/" in run("pending", cwd=vault).stdout
-    assert run("extract", cwd=vault, env=no_office).returncode == 1  # the .ppt still fails, honestly
+    assert "export it as PDF" in out.stdout
+    pending = run("pending", cwd=vault, env=env).stdout
+    assert "text: .raw/" in pending and "unreadable:" in pending
 
 
 def fodp(path, slides):
@@ -280,6 +431,9 @@ def test_real_office_files(tmp_path):
     assert text.index("Spits and bars") > text.index("Topic 18")
     data, suffix = ex.extract_file(ppt)
     assert suffix == ".pdf" and data.startswith(b"%PDF")
+    d = ex.derive(pptx)  # a real .pptx through the real chain: exact text plus a rendered PDF
+    assert b"Wave refraction concentrates energy on headlands" in d.text and d.pdf.startswith(b"%PDF")
+    assert d.converter == "soffice"
     if shutil.which("pdftotext"):
         pdf = tmp_path / "out.pdf"
         pdf.write_bytes(data)

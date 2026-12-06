@@ -107,6 +107,7 @@ Claude asks permission the first time it runs `akashactl`. Allowing `akashactl` 
 Copy the sources into the vault's `inbox/` (in Finder or the terminal), then in Claude Code:
 
 - [ ] Run `/akasha:ingest`. It captures them, lists what's pending, and asks which to do (3 per run by default).
+- [ ] **Slide decks:** include your lecture decks (`.ppt`/`.pptx`). Capture converts them to PDF with Keynote; the first time, macOS asks whether Terminal (or Claude Code) may control Keynote: allow it. `akashactl pending` should show `pdf: …` and `text: …` for each deck, and the source page should have a "Figures and diagrams" section that matches the slides' diagrams.
 - [ ] For each source, read the dry run before saying yes. Check:
   - the source page's summary is faithful and the quotes really are in the source
   - concept and entity pages are worth having: not too many, not too trivial
