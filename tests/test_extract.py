@@ -208,7 +208,7 @@ def test_keynote_script(tmp_path, fake_bin, monkeypatch):
     fake_tool(fake_bin, "osascript", """import sys, pathlib
 args = sys.argv[1:]
 script = "\\n".join(args[i + 1] for i, a in enumerate(args) if a == "-e")
-assert 'tell application id "com.apple.iWork.Keynote"' in script and "export d to dst as PDF" in script
+assert 'tell application "' in script and "export d to dst as PDF" in script
 src, dst = args[-2], args[-1]
 assert pathlib.Path(src).name == "source.pptx"  # a plain copy, whatever the original was called
 pathlib.Path(dst).write_bytes(b"%PDF-1.7 keynote")
@@ -251,7 +251,7 @@ def test_powerpoint_on_mac_only_by_request(tmp_path, fake_bin, monkeypatch):
     fake_tool(fake_bin, "osascript", f"""import sys, pathlib
 args = sys.argv[1:]
 script = "\\n".join(args[i + 1] for i, a in enumerate(args) if a == "-e")
-assert 'tell application id "com.microsoft.Powerpoint"' in script
+assert f'tell application "{tmp_path}"' in script
 src, dst = pathlib.Path(args[-2]), pathlib.Path(args[-1])
 assert src.is_relative_to({str(container)!r}) and dst.is_relative_to({str(container)!r})
 dst.write_bytes(b"%PDF-1.4 powerpoint")
@@ -265,12 +265,37 @@ dst.write_bytes(b"%PDF-1.4 powerpoint")
     assert list(container.iterdir()) == []  # the staging folder is cleaned up
 
 
+def test_keynote_found_under_another_name(tmp_path, fake_bin, monkeypatch):
+    """Real trial Mac: Keynote installed as "Keynote Creator Studio.app", invisible to Spotlight."""
+    from lib import convert as cv
+
+    monkeypatch.setattr(cv.sys, "platform", "darwin")
+    apps = tmp_path / "Applications"
+    (apps / "Keynote Creator Studio.app").mkdir(parents=True)
+    monkeypatch.setattr(cv, "KEYNOTE_APPS", [apps / "Keynote.app"])
+    monkeypatch.setattr(cv, "MAC_APP_DIRS", [tmp_path / "nothing", apps])
+    monkeypatch.setattr(cv, "_soffice", lambda: None)
+    app = str(apps / "Keynote Creator Studio.app")
+    fake_tool(fake_bin, "mdfind", "pass")
+    fake_tool(fake_bin, "osascript", f"""import sys, pathlib
+args = sys.argv[1:]
+script = "\\n".join(args[i + 1] for i, a in enumerate(args) if a == "-e")
+assert 'tell application "{app}"' in script, script
+pathlib.Path(args[-1]).write_bytes(b"%PDF-1.7 creator studio")
+""")
+    assert cv._keynote_app() == app
+    f = tmp_path / "deck.pptx"
+    make_pptx(f, [["x" * 30]])
+    assert cv.to_pdf(f) == (b"%PDF-1.7 creator studio", "keynote")
+
+
 def test_keynote_found_by_bundle_id(tmp_path, fake_bin, monkeypatch):
     """A Keynote that isn't at /Applications/Keynote.app is still found, through Spotlight."""
     from lib import convert as cv
 
     monkeypatch.setattr(cv.sys, "platform", "darwin")
     monkeypatch.setattr(cv, "KEYNOTE_APPS", [tmp_path / "missing.app"])
+    monkeypatch.setattr(cv, "MAC_APP_DIRS", [])
     monkeypatch.setattr(cv, "_soffice", lambda: None)
     fake_tool(fake_bin, "osascript", "pass")
     fake_tool(fake_bin, "mdfind", """import sys

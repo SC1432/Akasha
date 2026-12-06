@@ -32,7 +32,11 @@ __all__ = ["ConvertError", "available", "report", "to_pdf", "CONVERTERS"]
 TIMEOUT = 300
 KEYNOTE_APPS = [Path("/Applications/Keynote.app"), Path.home() / "Applications" / "Keynote.app"]
 POWERPOINT_MAC_APPS = [Path("/Applications/Microsoft PowerPoint.app")]
-# Apps are found by bundle id too, so a renamed or moved app (e.g. "Keynote Creator Studio.app") still counts.
+# Apps are found by name pattern as well (e.g. "Keynote Creator Studio.app"), then by bundle id through
+# Spotlight, and AppleScript addresses the app found by its path, so renamed editions work.
+MAC_APP_DIRS = [Path("/Applications"), Path.home() / "Applications"]
+KEYNOTE_PATTERN = "Keynote*.app"
+POWERPOINT_PATTERN = "Microsoft PowerPoint*.app"
 KEYNOTE_ID = "com.apple.iWork.Keynote"
 POWERPOINT_ID = "com.microsoft.Powerpoint"
 POWERPOINT_CONTAINER = Path.home() / "Library" / "Containers" / "com.microsoft.Powerpoint" / "Data" / "tmp"
@@ -45,7 +49,7 @@ KEYNOTE_SCRIPT = [
     "on run argv",
     "set src to POSIX file (item 1 of argv)",
     "set dst to POSIX file (item 2 of argv)",
-    f'tell application id "{KEYNOTE_ID}"',
+    'tell application "{app}"',
     "set d to open src",
     "export d to dst as PDF",
     "close d saving no",
@@ -54,7 +58,7 @@ KEYNOTE_SCRIPT = [
 ]
 POWERPOINT_MAC_SCRIPT = [
     "on run argv",
-    f'tell application id "{POWERPOINT_ID}"',
+    'tell application "{app}"',
     "open (POSIX file (item 1 of argv))",
     "set p to active presentation",
     "save p in (POSIX file (item 2 of argv) as string) as save as PDF",
@@ -79,13 +83,21 @@ def _first_existing(paths: list[Path]) -> Path | None:
     return next((p for p in paths if p.exists()), None)
 
 
-def _mac_app(paths: list[Path], bundle_id: str) -> str | None:
-    """Where a Mac app is: the usual places, then Spotlight by bundle id. None off macOS."""
+def _mac_app(paths: list[Path], pattern: str, bundle_id: str) -> str | None:
+    """Where a Mac app is: the usual paths, any app matching the name pattern in the Applications
+    folders, then Spotlight by bundle id. None off macOS."""
     if not _osascript():
         return None
     found = _first_existing(paths)
     if found:
         return str(found)
+    for folder in MAC_APP_DIRS:
+        try:
+            matches = sorted(folder.glob(pattern))
+        except OSError:
+            continue
+        if matches:
+            return str(matches[0])
     mdfind = shutil.which("mdfind")
     if not mdfind:
         return None
@@ -98,11 +110,11 @@ def _mac_app(paths: list[Path], bundle_id: str) -> str | None:
 
 
 def _keynote_app() -> str | None:
-    return _mac_app(KEYNOTE_APPS, KEYNOTE_ID)
+    return _mac_app(KEYNOTE_APPS, KEYNOTE_PATTERN, KEYNOTE_ID)
 
 
 def _powerpoint_app() -> str | None:
-    return _mac_app(POWERPOINT_MAC_APPS, POWERPOINT_ID)
+    return _mac_app(POWERPOINT_MAC_APPS, POWERPOINT_PATTERN, POWERPOINT_ID)
 
 
 def _soffice() -> str | None:
@@ -137,14 +149,14 @@ def _run(cmd: list[str], env: dict | None = None) -> str:
 def _keynote(src: Path, dst: Path) -> None:
     args = []
     for line in KEYNOTE_SCRIPT:
-        args += ["-e", line]
+        args += ["-e", line.replace("{app}", _keynote_app() or "Keynote")]
     _run([_osascript(), *args, str(src), str(dst)])
 
 
 def _powerpoint_mac(src: Path, dst: Path) -> None:
     args = []
     for line in POWERPOINT_MAC_SCRIPT:
-        args += ["-e", line]
+        args += ["-e", line.replace("{app}", _powerpoint_app() or "Microsoft PowerPoint")]
     _run([_osascript(), *args, str(src), str(dst)])
 
 
