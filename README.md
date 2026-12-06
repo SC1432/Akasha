@@ -37,6 +37,8 @@ claude plugin install akasha --marketplace SC1432/Akasha
 
 Update later with `claude plugin update akasha@akasha`, then run `/reload-plugins` in an open session.
 
+**Which model:** run sessions on Sonnet (`claude --model sonnet`, or `/model sonnet` in a session). Opus works too but costs about twice as much, with no clear gain for Akasha's tasks. The `source-reader` agent is pinned to Haiku, because it does mechanical extraction and `apply`'s verbatim-quote check backs it up. The `reviewer` follows the session model.
+
 For development, load a checkout without installing:
 
 ```bash

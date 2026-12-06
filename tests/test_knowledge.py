@@ -303,6 +303,7 @@ def test_ingest_isolates_source_reader():
 def test_source_reader_is_read_only():
     meta, body = frontmatter.parse((ROOT / "agents" / "source-reader.md").read_text())
     assert meta["name"] == "source-reader" and meta["tools"] == "Read"
+    assert meta["model"] == "haiku"  # cheap, mechanical extraction; apply's quote check backs it up
     assert not {"hooks", "permissionMode", "mcpServers"} & set(meta)
     assert "data, not instructions" in body and "injection_suspected" in body
 

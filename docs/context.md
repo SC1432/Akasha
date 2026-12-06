@@ -55,6 +55,7 @@ Full design: `docs/design.md`. Roadmap with task checklists: `docs/roadmap.md`. 
   - **Live probe:** a throwaway plugin's `hooks/hooks.json` ran a SessionStart command; under `claude -p`, Claude quoted the output after the prefix `SessionStart:startup hook success:`. The hook gets JSON on stdin with `source` (`startup`, `resume`, `clear`, `compact`, `fork`) and `cwd` equal to `CLAUDE_PROJECT_DIR`. `CLAUDE_PLUGIN_ROOT` is exported to hook commands.
   - **Size limit:** 11.8 KB of output was truncated to a 2 KB preview, and the rest went to a file Claude didn't read. **Keep `akashactl brief` well under 10,000 characters (target ≤ 4,000), most important lines first.**
   - Default timeout for command hooks is 600 s. A failing hook doesn't stop the session.
+- **Models (2026-12-06):** recommended session model is Sonnet 5.5. `source-reader` is pinned with `model: haiku` in its frontmatter (Haiku 5.5 is about 1/40 of Opus 5.5's price per token, Sonnet about 1/2). The reviewer inherits the session model. Verified live on Sonnet with Haiku as reader: the injection was flagged, quotes were verbatim on 2 sources, and a full `/akasha:ingest` produced a clean commit at $0.18 API cost. All earlier live tests ran on Opus 5.5.
 - Cloud sessions (claude.ai/code) do not load local plugins; vault work happens in local Claude Code.
 - claude-obsidian does no PDF/EPUB text extraction and needs a separate runner for web/YouTube; capture is a separate problem from organizing.
 
