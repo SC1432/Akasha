@@ -1,6 +1,11 @@
-# Trial checklist: real vault, real sources
+# Trial checklist: testing Akasha on the Mac
 
-One sitting on the Mac, about 1–2 hours. It closes Phase 1's last item (setup on a copy of the real vault) and Phase 2's gate (10 real sources ingested; answers cite the right pages). Phase 3 doesn't start until both pass.
+Every feature, tested by hand on real notes, in three sittings:
+- **Sitting 1 (1–2 h), sections 0–4:** setup, ingest, ask, and the safety checks. This closes the Phase 1 and Phase 2 gates.
+- **Sitting 2 (about 1 h), sections 5–9:** projects and the session brief, courses, lint, the graph, and the installed plugin.
+- **Sitting 3 (about 1 h), section 10:** phone capture and the digests.
+
+After that comes real use: two weeks of daily project updates, and one course review used for a test.
 
 Work only in a **copy** of the vault. Nothing here touches the original.
 
@@ -23,6 +28,29 @@ If it's already cloned:
 ```bash
 cd ~/code/akasha && git checkout main && git pull
 ```
+
+Until the pull request is merged, the latest work is on the development branch:
+
+```bash
+cd ~/code/akasha && git fetch && git checkout claude/sweet-goodall-xrvrpi && git pull
+```
+
+Run the automated tests on the Mac first. macOS differs from the Linux container they were written in (case-insensitive file names, a different `/tmp`), so a failure here is worth reporting before anything else.
+
+```bash
+python3 -m pip install --user pytest
+```
+
+```bash
+cd ~/code/akasha && python3 -m pytest -q
+```
+
+```bash
+claude plugin validate ~/code/akasha
+```
+
+- [ ] pytest reports all tests passed (448 at the time of writing).
+- [ ] `validate` ends with "Validation passed". The warnings about `CLAUDE.md` and the missing icon are expected.
 
 Copy the vault. Replace the first path with your vault's real path; quote it if it has spaces. `~/akasha-trial-vault` must not exist yet, or `cp` puts the copy inside it.
 
@@ -80,7 +108,67 @@ Copy the sources into the vault's `inbox/` (in Finder or the terminal), then in 
 - [ ] **Undo reverts cleanly.** Revert your own edit (or commit it), then run `akashactl undo` twice. Expected: the last two operations disappear from `wiki/`, `index.md` and `log.md`. Re-ingest afterwards if you want them back.
 - [ ] **Personal untouched.** Run `git status` in the vault. Expected: nothing changed in your personal folders. Every Akasha commit (`git log --oneline`) is tagged `akasha:`.
 
-## 5. Log what happened
+## 5. Projects and the session brief (Phase 3)
+
+- [ ] `/akasha:project new <name>` for 2–3 real projects, including Akasha itself. Each one shows a dry run, then creates `wiki/projects/<slug>.md`.
+- [ ] Log progress in plain words, for example "finished the setup trial for Akasha". It should become an update with a short dry run: the new log line, the next action, and `last_touched`.
+- [ ] Open `wiki/now.md` in Obsidian: active projects, most recent first, each with its next action.
+- [ ] **The brief reaches Claude.** Quit Claude Code and start it again in the vault. Ask "What am I working on? Answer without using tools." It should list your projects from the injected brief.
+- [ ] **The brief stays out of other projects.** Start Claude Code in a folder that isn't a vault (for example `~/code/akasha` itself). It should know nothing about your projects.
+- [ ] `/akasha:brief` shows the brief on demand. `akashactl projects` lists projects, and flags any untouched for 14 days or more as `STALE`.
+
+## 6. Course summaries (Phase 4)
+
+- [ ] `/akasha:course <code> <notes folder>` on one real course, for example `/akasha:course comp4800 Courses/COMP4800`. Read the dry run.
+- [ ] Open `wiki/courses/<code>/summary.md`: faithful to your notes, nothing invented, and links back to each note.
+- [ ] Open `review.md`. Questions should make you *produce* the answer, and each answer stays hidden until you click the callout.
+- [ ] Edit one of the course's notes, then run `akashactl course-status <code>`. Expected: `stale`, with that note listed as `changed`.
+- [ ] `/akasha:course <code>` again. Expected: only that note's sections change. Check with `git show --stat HEAD` and `git show HEAD`.
+
+## 7. Lint and the reviewer (Phase 5)
+
+- [ ] `/akasha:lint 3`. Read the report: dead links, orphans, empty sections, queues. Do the findings make sense for your vault?
+- [ ] The reviewer checks 3 source pages against their originals. Are its findings real? Note any false alarms.
+- [ ] Approve one proposed fix (dry run, then yes). Run `akashactl lint` again; that finding should be gone.
+
+## 8. Wiki graph
+
+- [ ] `akashactl graph stats`: do the hubs and isolated pages match your sense of the wiki?
+- [ ] Close Obsidian's Graph view, then `/akasha:graph obsidian`. After the dry run and your yes, reopen Graph view. Note types should be coloured, your notes grey, and `index`/`log`/`hot`/`now` hidden. Your old settings are in `.obsidian/graph.json.akasha-backup`.
+- [ ] `/akasha:graph map`, then open `wiki/map.canvas` in Obsidian: one coloured box per note type, with arrows for links.
+
+## 9. The installed plugin (Phase 6)
+
+This needs the pull request merged into `main`. Quit any session started with `--plugin-dir` first; loading both copies at once gives duplicate commands.
+
+```bash
+claude plugin marketplace add SC1432/Akasha
+```
+
+```bash
+claude plugin install akasha@akasha
+```
+
+- [ ] `claude plugin list` shows `akasha@akasha` enabled, at version 0.1.0.
+- [ ] Start Claude Code in the vault without `--plugin-dir`. The brief appears, and `/akasha:` lists 9 skills.
+- [ ] `akashactl --version` works from Claude's Bash tool. Ask Claude to run it.
+
+## 10. Phone capture and digests (Phase 7)
+
+Follow [phone-capture.md](phone-capture.md) for the bot token, pairing and the optional `yt-dlp`, cookies and Whisper. Then, with `akashactl bot run` going in a terminal in the vault:
+
+- [ ] From the phone, share a **web article** link. The reply should say "Fetched: <title>".
+- [ ] Share a **YouTube** link. Expected: fetched captions, or a clear reason (for example no English captions).
+- [ ] Share an **Instagram reel** (the original problem), with a comment like "useful for exams". Expected: the caption is fetched, or "Couldn't fetch … send a screenshot".
+- [ ] If it failed, send a **screenshot** of the post. It should be saved as an image.
+- [ ] Send a **plain note** and a **PDF**. Both are saved.
+- [ ] `/status` and `/digest` in the chat work. A message from any other account gets no reply.
+- [ ] Back in Claude Code: `akashactl pending` lists the new items. `/akasha:ingest` them. Your comment should show up as "Your note when saving".
+- [ ] `akashactl digest morning --send` and `akashactl digest weekly --send` arrive in Telegram, with tap-to-reveal answers.
+- [ ] `akashactl schedule print`, then `akashactl schedule install`. Expected: `launchctl list | grep akasha` shows three jobs, the bot answers with the terminal closed, and the next morning's digest arrives at 07:40.
+- [ ] **The Phase 7 "done when":** a reel sent from the phone becomes a wiki page after the next `/akasha:ingest`.
+
+## 11. Log what happened
 
 Paste this into a new session, or fill it into `devlog/YYYY-MM-DD.md`. Specifics beat impressions: exact error messages, page names, what you expected versus what happened.
 
@@ -93,6 +181,13 @@ Paste this into a new session, or fill it into `devlog/YYYY-MM-DD.md`. Specifics
 - Ingest quality: summaries faithful? quotes real? concept pages useful or noisy? merges correct?
 - Ask: N/5 answered with the right pages; unanswerable handled? contested flagged?
 - Safety checks: base_hash block / undo refusal / undo revert / personal untouched: pass/fail each
+- Automated tests on the Mac: N passed / failures (paste them)
+- Projects and brief: brief reached Claude? silent outside the vault? updates easy enough for daily use?
+- Course: summary faithful? questions good for active recall? refresh touched only the changed note?
+- Lint and reviewer: useful findings? false alarms?
+- Graph: colours applied? map readable?
+- Installed plugin: install worked? 9 skills? brief without --plugin-dir?
+- Phone: web / YouTube / Instagram / screenshot / note / PDF: worked or the exact reply; digests arrived? launchd jobs running?
 - Confusing or annoying moments: ...
 - Bugs (exact messages): ...
 - Would I use this daily? What would stop me?
@@ -102,4 +197,9 @@ Paste this into a new session, or fill it into `devlog/YYYY-MM-DD.md`. Specifics
 
 - **Phase 1 gate:** setup worked on the real vault copy, a changed page blocked apply, and undo reverted cleanly. Tick "Load with `claude --plugin-dir` and run setup on a copy of the real vault" in `docs/roadmap.md`.
 - **Phase 2 gate:** about 10 real sources ingested, and the answers cite the right pages. Tick "Ingest 10 real sources" in `docs/roadmap.md`.
-- If a check fails, it's a finding, not a failure of the trial: log it and fix it before Phase 3.
+- **Phase 3:** the brief reaches Claude in the vault and stays out of other projects. Then two weeks of daily updates; tick "Create pages for current projects" now, and "Two weeks of daily use" when it's done.
+- **Phase 4:** after the course review has been used for a real test, tick "Use it to prepare for one test".
+- **Phase 5:** lint findings on the real vault cleared. Tick "Run on the real vault and clear the findings".
+- **Phase 6:** installed from GitHub without `--plugin-dir`, and working.
+- **Phase 7:** a real reel sent from the phone became a wiki page. Tick the "Done when" item.
+- If a check fails, it's a finding, not a failure of the trial: log it, and it gets fixed before relying on that part.

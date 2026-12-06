@@ -88,8 +88,8 @@ The schema is `schema/note-types.toml`, read with `tomllib`. Frontmatter goes th
 
 ## Next steps
 
-1. On the Mac, in one sitting, following `docs/trial-checklist.md`: copy the real vault, run `claude --plugin-dir <akasha checkout>` in the copy, run `/akasha:setup` (Phase 1's last item). Then drop 10 real sources into `inbox/` (articles, PDFs, pasted reel captions), run `/akasha:ingest`, and ask questions with `/akasha:ask` (Phase 2's gate). Log friction in the devlog.
-2. All seven phases are built on `claude/sweet-goodall-xrvrpi` (2026-12-02), **not merged to `main`**, per Cheneral. Open a PR and merge only when Cheneral asks; then tag `v0.1.0` on `main`.
+1. On the Mac, following `docs/trial-checklist.md` (now covering every feature, in three sittings): copy the real vault, run `claude --plugin-dir <akasha checkout>` in the copy, run `/akasha:setup` (Phase 1's last item). Then drop 10 real sources into `inbox/` (articles, PDFs, pasted reel captions), run `/akasha:ingest`, and ask questions with `/akasha:ask` (Phase 2's gate). Log friction in the devlog.
+2. All seven phases are built on `claude/sweet-goodall-xrvrpi`; a PR to `main` was opened 2026-12-06 at Cheneral's request. Merge only when Cheneral asks; then tag `v0.1.0` on `main`.
 3. Real-use items still open, all on the Mac:
    - the Phase 1 trial on a copy of the real vault, then 10 real sources (`docs/trial-checklist.md`);
    - project pages for current projects, then two weeks of daily use;
