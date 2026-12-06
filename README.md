@@ -67,7 +67,7 @@ claude --plugin-dir ~/code/akasha
 | Command | Writes? | What it does |
 | --- | --- | --- |
 | `/akasha:setup [folder]` | Yes, after preview | Create a vault or adopt an existing Obsidian vault in place |
-| `/akasha:ingest [n \| hash]` | Yes, after dry run | Capture `inbox/`, read each source in isolation, write source, concept and entity pages |
+| `/akasha:ingest [n \| hash]` | Yes, after dry run (approval set by `ingest_confirm`) | Capture `inbox/`, read each source in isolation, write source, concept and entity pages |
 | `/akasha:ask` | No | Answer from the wiki with page citations; flags thin or contested evidence |
 | `/akasha:save [title]` | Yes, after dry run | Keep the last answer as a question page |
 | `/akasha:project …` | Yes, after dry run | `new`, `update`, `pause`, `close`, `list` |
@@ -105,7 +105,8 @@ Phone capture setup, step by step: [docs/phone-capture.md](docs/phone-capture.md
   - links must resolve;
   - quotes on text sources must appear word for word in the raw file;
   - course pages must cite the current versions of your notes.
-- **Dry run, then yes.** Every write is shown before it happens. Each operation is one git commit, and `akashactl undo` reverts it.
+- **Dry run, then yes.** Every write is validated by a dry run first. Each operation is one git commit, and `akashactl undo` reverts it.
+  - By default you approve every write. For ingest, `"ingest_confirm"` in `akasha.json` can relax that once you trust the output: `"updates"` applies new pages straight away and asks only before changing existing pages; `"never"` applies everything that passes the dry run. A plan that fails the dry run is never written.
 - **Untrusted content stays contained.** Captured content is read only by the `source-reader` agent, which has nothing but the Read tool and treats the file as data, never instructions. The `reviewer` agent checks pages against their sources the same way.
 
 ## Repository layout

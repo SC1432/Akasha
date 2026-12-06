@@ -298,6 +298,7 @@ def test_ingest_isolates_source_reader():
     _, body = skill("ingest")
     assert "akasha:source-reader" in body and "run_in_background: false" in body and "untrusted" in body
     assert "readable copies of slides" in body and "Exact wording: <text>" in body  # capture extracts automatically
+    assert "`confirm: yes`" in body and "`confirm: no`" in body  # ingest_confirm (ADR-0018)
     assert "${CLAUDE_PLUGIN_ROOT}/templates/" in body
 
 

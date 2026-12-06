@@ -184,6 +184,9 @@ def cmd_apply(args: argparse.Namespace) -> int:
         print(f"  {line}")
     if result.commit:
         print(f"commit {result.commit[:12]}")
+    if args.dry_run:
+        ask, why = apply_mod.needs_confirmation(plan, vault)
+        print(f"confirm: {'yes' if ask else 'no'} ({why})")
     return 0
 
 

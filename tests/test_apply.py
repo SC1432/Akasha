@@ -468,3 +468,51 @@ def test_cli_hash_matches_base_hash(fixture_vault):
     assert result.returncode == 0
     expected = hashlib.sha256((fixture_vault / "wiki/concepts/spaced-repetition.md").read_bytes()).hexdigest()
     assert result.stdout.split()[0] == expected
+
+
+# --- ingest_confirm (ADR-0018) ---------------------------------------------------------------
+
+
+def set_confirm(root, mode):
+    cfg = json.loads((root / "akasha.json").read_text())
+    if mode is None:
+        cfg.pop("ingest_confirm", None)
+    else:
+        cfg["ingest_confirm"] = mode
+    (root / "akasha.json").write_text(json.dumps(cfg))
+
+
+@pytest.mark.parametrize("mode, plan_pages, operation, ask", [
+    (None, "create", "ingest", True),         # missing setting means always
+    ("always", "create", "ingest", True),
+    ("updates", "create", "ingest", False),
+    ("updates", "both", "ingest", True),
+    ("never", "both", "ingest", False),
+    ("never", "create", "save", True),         # only ingest follows the setting
+])
+def test_needs_confirmation(fixture_vault, mode, plan_pages, operation, ask):
+    set_confirm(fixture_vault, mode)
+    vault = vault_mod.open_vault(fixture_vault)
+    pages = [create()] + ([update(fixture_vault)] if plan_pages == "both" else [])
+    plan = plan_mod.validate_plan(make_plan(*pages, operation=operation), vault, schema.load())
+    assert apply_mod.needs_confirmation(plan, vault)[0] is ask
+
+
+def test_bad_ingest_confirm_is_refused(fixture_vault):
+    set_confirm(fixture_vault, "sometimes")
+    with pytest.raises(vault_mod.VaultError, match="ingest_confirm"):
+        vault_mod.open_vault(fixture_vault)
+
+
+def test_dry_run_prints_confirm_line(fixture_vault, tmp_path):
+    set_confirm(fixture_vault, "updates")
+    plan_file = tmp_path / "plan.json"
+    plan_file.write_text(json.dumps(make_plan(create())))
+    out = run("apply", "--dry-run", str(plan_file), cwd=fixture_vault)
+    assert out.returncode == 0, out.stderr
+    assert out.stdout.rstrip().splitlines()[-1] == "confirm: no (ingest_confirm is updates and it only creates pages)"
+    plan_file.write_text(json.dumps(make_plan(create(), update(fixture_vault))))
+    out = run("apply", "--dry-run", str(plan_file), cwd=fixture_vault)
+    assert "confirm: yes (ingest_confirm is updates and it changes 1 existing page(s))" in out.stdout
+    out = run("apply", str(plan_file), cwd=fixture_vault)
+    assert "confirm:" not in out.stdout  # only the dry run says it

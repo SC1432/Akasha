@@ -55,8 +55,12 @@ Each page is `{"action": "create", "path": ..., "content": ...}` or `{"action": 
 
 Write the plan JSON to a file **outside the vault** (for example in the system temp folder), then run `akashactl apply --dry-run --diff <plan file>`. Piping it on stdin to `akashactl apply --dry-run --diff -` through a quoted heredoc (`<<'PLAN'`) also works where heredocs are allowed. If it prints `plan rejected`, fix every listed problem and dry run again.
 
-Show the user the summary, the log entry, and the diffs of updated pages (skip unchanged boilerplate). Ask: apply this? Only on an explicit yes, run the same command with the same plan file, without `--dry-run`, and report the commit.
+The dry run's last line says whether to ask, following the vault's `ingest_confirm` setting:
+- **`confirm: yes`:** show the user the summary, the log entry, and the diffs of updated pages (skip unchanged boilerplate). Ask: apply this? Only on an explicit yes, run the same command with the same plan file, without `--dry-run`.
+- **`confirm: no`:** apply straight away with the same plan file, without `--dry-run`. Then show one line: the title, pages created and updated, and the commit.
+
+Either way, report the commit. Never apply a plan whose dry run was rejected.
 
 ## 3. Finish
 
-Run `akashactl pending` and report what's left. Remind the user that `akashactl undo` reverts the last ingest, and that `/akasha:ask` can now answer from these pages.
+Run `akashactl pending` and report what's left. Remind the user that `akashactl undo` reverts the last ingest (run it once per source to step back further), and that `/akasha:ask` can now answer from these pages.

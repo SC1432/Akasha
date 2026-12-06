@@ -25,6 +25,22 @@ class ApplyError(Exception):
     pass
 
 
+def needs_confirmation(plan, vault) -> tuple[bool, str]:
+    """Whether /akasha:ingest should ask before applying this (already validated) plan, and why.
+    Only ingest plans follow the vault's ingest_confirm setting; every other operation always asks."""
+    mode = vault.ingest_confirm
+    if plan.operation != "ingest":
+        return True, f"{plan.operation} plans always ask"
+    if mode == "never":
+        return False, "ingest_confirm is never"
+    if mode == "updates":
+        updates = [p.path for p in plan.pages if p.action == "update"]
+        if updates:
+            return True, f"ingest_confirm is updates and it changes {len(updates)} existing page(s)"
+        return False, "ingest_confirm is updates and it only creates pages"
+    return True, "ingest_confirm is always"
+
+
 @dataclass
 class ApplyResult:
     files: dict[str, tuple[str | None, str]] = field(default_factory=dict)  # path -> (old, new)

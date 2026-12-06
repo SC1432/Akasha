@@ -159,7 +159,7 @@ def plan_init(root: Path | str, personal: list[str] | None = None,
     if errors:
         raise InitError(errors)
 
-    config = {"version": 1, "personal": clean_personal, "raw_git_max_mb": raw_git_max_mb}
+    config = {"version": 1, "personal": clean_personal, "raw_git_max_mb": raw_git_max_mb, "ingest_confirm": "always"}
     plan = InitPlan(root=root, exists=exists, is_repo=is_repo, obsidian=(root / ".obsidian").is_dir(), config=config,
                     git_dir=git_dir, synced=any(m in root.as_posix() + "/" for m in SYNCED_MARKERS))
     if exists:

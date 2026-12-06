@@ -119,7 +119,7 @@ vault/
     courses/<code>/       summary.md, review.md per course
     projects/<slug>.md    one page per project
     now.md                generated dashboard of active work
-  akasha.json              {"version": 1, "personal": [...], "raw_git_max_mb": 5}
+  akasha.json              {"version": 1, "personal": [...], "raw_git_max_mb": 5, "ingest_confirm": "always"}
   .akasha/                 gitignored runtime state: locks, search index
 ```
 
@@ -175,7 +175,7 @@ Every change follows one path: a skill drafts a plan, `akashactl apply` validate
 
 **Protection and undo.** Each `update` carries the `base_hash` of the page as read; if I edited it since, `apply` stops. `akashactl undo` finds the newest Akasha operation not yet undone and restores every file it touched to its state before that operation, as a new commit. Running it again steps further back. If any of those files changed since, it refuses rather than discard my edits. `capture`, `apply` and `undo` share a write lock (`.akasha/lock`), which records the operation and the paths it is about to write. If a write is interrupted (crash, power loss), the stale lock blocks later writes, and `akashactl recover` restores exactly those paths to the last commit, deletes files the interrupted write created, keeps complete raw copies, and clears the lock. See [ADR-0008](decisions/0008-recover-interrupted-writes.md), [ADR-0003](decisions/0003-own-core-git-undo.md) and [ADR-0005](decisions/0005-apply-and-undo-semantics.md).
 
-**Security boundary.** Captured content may contain prompt injection. Untrusted content is read only by `source-reader` (no write, shell or web tools); `akashactl` accepts only well-formed plans into allowed folders; every write is a dry run first and a commit after.
+**Security boundary.** Captured content may contain prompt injection. Untrusted content is read only by `source-reader` (no write, shell or web tools); `akashactl` accepts only well-formed plans into allowed folders; every write is a dry run first and a commit after. Ingest's approval step can be relaxed with `ingest_confirm` ([ADR-0018](decisions/0018-ingest-confirmation-setting.md)); the dry run itself cannot.
 
 ## Feature modules
 
@@ -260,4 +260,4 @@ Then `/akasha:setup` once.
 
 Open decisions: adopt existing vault or start fresh; which folders are `personal/`; always-on host for Phase 7; sync method; API key vs Claude Code plan for headless jobs.
 
-Non-goals for v1: standalone always-on app, embeddings search, multi-user sharing, writes without a dry run.
+Non-goals for v1: standalone always-on app, embeddings search, multi-user sharing, writes without a dry run (approval can be optional for ingest; the dry run is not).
