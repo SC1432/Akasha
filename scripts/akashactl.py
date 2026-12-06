@@ -157,7 +157,28 @@ def cmd_capture(args: argparse.Namespace) -> int:
             print(f"couldn't extract text: {f['name']}: {f['reason']}")
         if ex.commit:
             print(f"extract commit {ex.commit[:12]}")
+    print_tidy(result.tidy, args.dry_run)
     return 0
+
+
+def print_tidy(result, dry_run: bool = False) -> None:
+    """Report inbox files moved to ingested/ (finished) or back (waiting again)."""
+    if result is None:
+        return
+    for src, dst in result.moved:
+        print(f"{'would move' if dry_run else 'moved'} ingested {src} -> {dst}")
+    for src, dst in result.returned:
+        print(f"{'would move' if dry_run else 'moved'} back to the inbox (waiting again): {src} -> {dst}")
+
+
+def tidy_after(vault) -> None:
+    """Keep the inbox to unfinished files after a write that can finish or reopen a source."""
+    from lib import tidy as tidy_mod
+
+    try:
+        print_tidy(tidy_mod.tidy(vault))
+    except (vault_mod.VaultError, OSError) as e:
+        print(f"note: couldn't tidy the inbox: {e}", file=sys.stderr)
 
 
 def cmd_apply(args: argparse.Namespace) -> int:
@@ -187,6 +208,8 @@ def cmd_apply(args: argparse.Namespace) -> int:
     if args.dry_run:
         ask, why = apply_mod.needs_confirmation(plan, vault)
         print(f"confirm: {'yes' if ask else 'no'} ({why})")
+    elif plan.operation == "ingest":
+        tidy_after(vault)
     return 0
 
 
@@ -209,6 +232,7 @@ def cmd_undo(args: argparse.Namespace) -> int:
         print(f"  delete {path}")
     if result.commit:
         print(f"commit {result.commit[:12]}")
+        tidy_after(vault)
     return 0
 
 

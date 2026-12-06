@@ -102,7 +102,8 @@ Every auto-invocable skill costs context on every turn, so descriptions stay to 
 
 ```
 vault/
-  inbox/                  drop zone; files stay until I remove them
+  inbox/                  drop zone; holds only what still needs ingesting
+  ingested/               originals of finished sources, moved out of inbox/ (outside git, ADR-0019)
   .raw/
     <sha256>.<ext>        immutable, create-only source copies
     manifest.json         original name, type, captured date, origin URL, in_git

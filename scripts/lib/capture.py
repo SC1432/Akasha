@@ -1,6 +1,7 @@
 """inbox/ -> .raw/: hash each file, copy it create-only as .raw/<sha256><ext>, record it in the manifest.
 
-The inbox is never modified. .raw/<hash> files are only ever created, never changed.
+Capture itself never changes the inbox; afterwards tidy.py moves files that are fully ingested to
+ingested/ (ADR-0019). .raw/<hash> files are only ever created, never changed.
 Two bookkeeping files in .raw/ are rewritten (atomically): manifest.json, and .gitignore, which
 lists raw files larger than akasha.json's raw_git_max_mb so git does not store them.
 """
@@ -55,6 +56,7 @@ class CaptureResult:
     commit: str | None = None
     extract: object | None = None  # extract.ExtractResult for slides, documents and EPUBs (own commit)
     superseded: list[tuple[dict, dict]] = field(default_factory=list)  # (old entry, new entry) linked by name
+    tidy: object | None = None  # tidy.TidyResult: finished inbox files moved to ingested/
 
 
 def capture(vault: Vault, dry_run: bool = False, today: datetime.date | None = None,
@@ -66,6 +68,9 @@ def capture(vault: Vault, dry_run: bool = False, today: datetime.date | None = N
         from .extract import extract_pending  # late import: extract -> fetch -> capture
 
         result.extract = extract_pending(vault, dry_run=dry_run)
+    from .tidy import tidy  # late import: tidy -> pages -> plan
+
+    result.tidy = tidy(vault, dry_run=dry_run)
     return result
 
 

@@ -58,7 +58,7 @@ claude --plugin-dir ~/code/akasha
 ## Quick start
 
 1. Open Claude Code in your vault folder, or in a new empty folder, and run `/akasha:setup`. It previews everything first, asks which folders hold your own notes (Akasha never writes to them), and commits only its own files.
-2. Drop a few files into `inbox/` and run `/akasha:ingest`. Each source becomes a source page plus concept and entity pages. You see a dry run first and approve it; `akashactl undo` takes it back.
+2. Drop a few files into `inbox/` and run `/akasha:ingest`. Each source becomes a source page plus concept and entity pages. You see a dry run first and approve it; `akashactl undo` takes it back. Once a source is ingested, its original moves from `inbox/` to `ingested/`, so the inbox only ever shows what's left to do.
 3. Ask: "what did I save about spaced repetition?" `/akasha:ask` answers from the wiki with links, and says when the evidence is thin.
 4. Log work: "finished the parser for Akasha". `/akasha:project` keeps a dated log and next actions, and the session brief shows them every time you open Claude Code in the vault.
 
@@ -81,7 +81,7 @@ claude --plugin-dir ~/code/akasha
 | `akashactl …` | What it does |
 | --- | --- |
 | `init` | Set up a vault (what `/akasha:setup` runs); `--git-dir` keeps git history outside a Drive or iCloud folder |
-| `capture` | Copy `inbox/` files into `.raw/` under their SHA-256 (create-only) and commit; also extracts readable text from slides, documents and EPUBs |
+| `capture` | Copy `inbox/` files into `.raw/` under their SHA-256 (create-only) and commit; also extracts readable text from slides, documents and EPUBs, and moves finished files to `ingested/` |
 | `extract [--retry] [--converters]` | Run that extraction and PDF conversion by hand; `--retry` retries failed conversions; `--converters` shows which apps were found |
 | `supersede <old> <new>` | Mark an unreadable original (e.g. an old `.ppt`) as replaced by its export. Automatic when the export has the same name |
 | `apply <plan> [--dry-run] [--diff]` | Validate and apply a write plan as one commit |
