@@ -80,6 +80,7 @@ claude --plugin-dir ~/code/akasha
 | `init` | Set up a vault (what `/akasha:setup` runs); `--git-dir` keeps git history outside a Drive or iCloud folder |
 | `capture` | Copy `inbox/` files into `.raw/` under their SHA-256 (create-only) and commit; also extracts readable text from slides, documents and EPUBs |
 | `extract` | Run that text extraction by hand |
+| `supersede <old> <new>` | Mark an unreadable original (e.g. an old `.ppt`) as replaced by its export. Automatic when the export has the same name |
 | `apply <plan> [--dry-run] [--diff]` | Validate and apply a write plan as one commit |
 | `undo` | Revert the last Akasha operation (repeat to step back); refuses if you've edited those files since |
 | `recover [--dry-run]` | Clean up after an interrupted write |

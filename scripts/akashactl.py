@@ -3,7 +3,7 @@
 Skills and agents produce write plans; this CLI validates and applies them.
 Implemented: `init`, `capture`, `apply`, `undo`, `recover`, the read-only `pending`, `search`,
 `projects`, `brief`, `course-status`, `lint`, `validate` and `hash`, `extract` (text from slides,
-documents and EPUBs), and the capture and automation
+documents and EPUBs), `supersede` (mark an unreadable original as replaced), and the capture and automation
 commands `drop`, `fetch`, `bot`, `digest` and `schedule` (Phase 7), and `graph` (stats, Obsidian
 Graph view colours, a Canvas map).
 `brief` and `lint` arrive per docs/roadmap.md.
@@ -142,6 +142,9 @@ def cmd_capture(args: argparse.Namespace) -> int:
     elif args.dry_run:
         summary += "; dry run, nothing written"
     print(summary)
+    for old, new in result.superseded:
+        verb = "would mark" if args.dry_run else "marked"
+        print(f"{verb} {old.get('name')} as replaced by {new.get('name')} (same name, readable format)")
     ex = result.extract
     if ex is not None:
         if args.dry_run and any(Path(e["file"]).suffix.lower() in EXTRACTABLE for e in result.new):
@@ -254,6 +257,9 @@ def cmd_pending(args: argparse.Namespace) -> int:
         return 0
     for e in waiting:
         extra = f"  fetch pending: {e.get('origin')}" if e.get("fetch") == "pending" else ""
+        if e.get("replaces"):
+            replaced = manifest.get(e["replaces"], {})
+            extra += f"  replaces {replaced.get('name', e['replaces'][:12])}"
         if e.get("text"):
             extra += f"  text: {e['text']}"
         elif Path(e["file"]).suffix.lower() in EXTRACTABLE:
@@ -438,6 +444,24 @@ def cmd_extract(args: argparse.Namespace) -> int:
     if not (result.planned or result.extracted or result.failed):
         print("nothing to extract")
     return 1 if result.failed else 0
+
+
+def cmd_supersede(args: argparse.Namespace) -> int:
+    """Mark a captured file as replaced by another (e.g. an old .ppt by its PDF export)."""
+    from lib import supersede as sup
+
+    try:
+        vault = vault_mod.open_vault(args.vault)
+        result = sup.supersede(vault, args.old, args.new, dry_run=args.dry_run)
+    except (vault_mod.VaultError, sup.SupersedeError, gitops.GitError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    verb = "would mark" if args.dry_run else "marked"
+    print(f"{verb} {result.old.get('name')} ({result.old['hash'][:12]}) as replaced by "
+          f"{result.new.get('name')} ({result.new['hash'][:12]})")
+    if result.commit:
+        print(f"commit {result.commit[:12]}; `akashactl undo` reverses it")
+    return 0
 
 
 def cmd_drop(args: argparse.Namespace) -> int:
@@ -778,6 +802,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--vault", default=".", help="vault root (default: current directory)")
     p.add_argument("--dry-run", action="store_true", help="list what would be extracted; write nothing")
     p.set_defaults(func=cmd_extract)
+
+    p = sub.add_parser("supersede", help="mark a captured file as replaced by another, e.g. a .ppt by its PDF export")
+    p.add_argument("old", help="hash prefix of the original (from akashactl pending)")
+    p.add_argument("new", help="hash prefix of the replacement")
+    p.add_argument("--vault", default=".", help="vault root (default: current directory)")
+    p.add_argument("--dry-run", action="store_true", help="show what would be linked; write nothing")
+    p.set_defaults(func=cmd_supersede)
 
     p = sub.add_parser("drop", help="put text, a link or a file into inbox/")
     g = p.add_mutually_exclusive_group()

@@ -72,7 +72,8 @@ def waiting_hashes(manifest: dict, pages: list[Page]) -> set[str]:
     """Captured files still to ingest: no source page yet, and not a link whose text was fetched
     (that text is its own manifest entry, so the link itself needs nothing more)."""
     done = ingested_hashes(pages)
-    return {h for h, e in manifest.items() if h not in done and e.get("fetch") != "done"}
+    return {h for h, e in manifest.items()
+            if h not in done and e.get("fetch") != "done" and not e.get("superseded_by")}
 
 
 def load_manifest(vault: Vault) -> dict:

@@ -54,6 +54,7 @@ class CaptureResult:
     skipped: list[tuple[str, str]] = field(default_factory=list)  # (inbox path, reason)
     commit: str | None = None
     extract: object | None = None  # extract.ExtractResult for slides, documents and EPUBs (own commit)
+    superseded: list[tuple[dict, dict]] = field(default_factory=list)  # (old entry, new entry) linked by name
 
 
 def capture(vault: Vault, dry_run: bool = False, today: datetime.date | None = None,
@@ -132,6 +133,10 @@ def _capture_files(vault: Vault, dry_run: bool = False, today: datetime.date | N
         pending[digest] = (dest, entry)
         result.new.append(entry)
 
+    from .supersede import auto_links
+
+    for old, new in auto_links(manifest["files"], [e for _, e in pending.values()]):
+        result.superseded.append((manifest["files"][old], pending[new][1]))
     if dry_run or not pending:
         return result
 
@@ -162,6 +167,9 @@ def _write(vault: Vault, raw: Path, pending: dict, manifest: dict, result: Captu
         else:
             written.append(entry["file"])
         manifest["files"][digest] = entry
+    for old, new in result.superseded:  # an export replacing an unreadable original with the same name
+        old["superseded_by"] = new["hash"]
+        new["replaces"] = old["hash"]
     write_atomic(vault.path(MANIFEST), (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode())
     if untracked:
         ignore = vault.path(RAW_GITIGNORE)

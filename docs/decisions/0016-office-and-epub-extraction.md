@@ -21,6 +21,8 @@ In the real-vault trial, `/akasha:ingest` hit three lecture decks (`CH04.pptx`, 
 - **Agents in the foreground.** The ingest and lint skills now say `run_in_background: false` for `source-reader` and the reviewer. In the trial, Claude Code backgrounded the reader despite "foreground", and background agents lose most of their tools.
 - **`bin/akashactl` uses `${0%/*}`** instead of `dirname`, so it needs no external commands. This turned up when a test ran the wrapper with a minimal PATH.
 
+- **Replacing unreadable originals** (added the same day, at Cheneral's request). When a new readable file has the same name as an unreadable original (`Topic 17.pdf` exported from `Topic 17.ppt`; case and extension ignored), `capture` links them in the same commit. The original gets `superseded_by` and the export gets `replaces`; the original stays in `.raw/` untouched. It's only linked when it has no readable copy yet, and only when the name matches exactly one original. `akashactl supersede <old> <new>` does the same by hand for renamed exports, as one undoable commit, and refuses originals that already have a source page. Replaced originals no longer count as waiting, and extraction stops retrying them.
+
 ## Alternatives considered
 
 - **python-pptx, python-docx or ebooklib.** Better fidelity, but third-party packages, and Homebrew's Python refuses pip installs (PEP 668). The Office Open XML and EPUB formats are zip files of XML, readable with the stdlib.

@@ -29,8 +29,8 @@ from .vault import Vault, write_atomic, write_lock
 
 __all__ = ["ExtractError", "ExtractResult", "extract_file", "extract_pending", "TEXT_FORMATS", "CONVERT_FORMATS"]
 
-TEXT_FORMATS = {".pptx", ".docx", ".epub"}
-CONVERT_FORMATS = {".ppt", ".pps", ".pot", ".doc", ".rtf", ".xls", ".xlsx", ".odp", ".odt", ".key", ".pages"}
+from .formats import CONVERT_FORMATS, TEXT_FORMATS  # noqa: E402  (re-exported)
+
 MANIFEST = ".raw/manifest.json"
 MAX_UNZIPPED = 200 * 1024 * 1024  # refuse zip bombs
 NS = {
@@ -195,7 +195,8 @@ def extract_pending(vault: Vault, only: str | None = None, dry_run: bool = False
     todo = []
     for digest, entry in sorted(manifest["files"].items(), key=lambda kv: kv[1].get("captured", "")):
         ext = PurePosixPath(entry["file"]).suffix.lower()
-        if (only and not digest.startswith(only)) or entry.get("text") or ext not in TEXT_FORMATS | CONVERT_FORMATS:
+        if ((only and not digest.startswith(only)) or entry.get("text") or entry.get("superseded_by")
+                or ext not in TEXT_FORMATS | CONVERT_FORMATS):
             continue
         how = "text" if ext in TEXT_FORMATS else "PDF via LibreOffice"
         if dry_run:
