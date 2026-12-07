@@ -199,3 +199,26 @@ def test_graph_skill():
     for needle in ("akashactl graph stats", "akashactl graph obsidian --dry-run", "akashactl graph map --dry-run",
                    "explicit yes", "akashactl undo"):
         assert needle in body
+
+
+def test_cli_obsidian_canvas_snippet(rich):
+    vault, _ = rich
+    from conftest import snapshot
+
+    wiki_before = snapshot(vault, "wiki")
+    obs = vault / ".obsidian"
+    obs.mkdir()
+    (obs / "appearance.json").write_text(json.dumps({"theme": "obsidian", "enabledCssSnippets": ["mine"]}))
+    out = run("graph", "obsidian", "--dry-run", cwd=vault)
+    assert out.returncode == 0 and "akasha-canvas.css added, turned on" in out.stdout
+    assert not (obs / "snippets").exists()
+    out = run("graph", "obsidian", cwd=vault)
+    assert out.returncode == 0, out.stderr
+    css = (obs / "snippets" / "akasha-canvas.css").read_text()
+    assert css == graph_mod.SNIPPET_CSS and "var(--zoom-multiplier) * var(--zoom-multiplier)" in css
+    looks = json.loads((obs / "appearance.json").read_text())
+    assert looks == {"theme": "obsidian", "enabledCssSnippets": ["mine", "akasha-canvas"]}
+    assert json.loads((obs / "appearance.json.akasha-backup").read_text())["enabledCssSnippets"] == ["mine"]
+    again = run("graph", "obsidian", cwd=vault)
+    assert "up to date, already on" in again.stdout and "appearance settings" not in again.stdout
+    assert snapshot(vault, "wiki") == wiki_before  # nothing in the wiki touched

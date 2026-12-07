@@ -729,17 +729,43 @@ def cmd_graph(args: argparse.Namespace) -> int:
             print(note)
         for grp in groups:
             print(f"  #{grp['color']['rgb']:06x}  {grp['query']}")
+        appearance = vault.root / graph_mod.APPEARANCE
+        snippet = vault.root / graph_mod.SNIPPET
+        if any(p.is_symlink() for p in (appearance, snippet, snippet.parent)):
+            print("error: an Obsidian settings file or the snippets folder is a symlink; refusing to write through it",
+                  file=sys.stderr)
+            return 2
+        try:
+            looks = json.loads(appearance.read_text(encoding="utf-8")) if appearance.is_file() else {}
+        except (OSError, json.JSONDecodeError) as e:
+            print(f"error: {appearance}: {e}", file=sys.stderr)
+            return 2
+        looks_merged, enabling = graph_mod.merge_appearance(looks)
+        old_css = snippet.read_text(encoding="utf-8") if snippet.is_file() else None
+        print(f"canvas labels: {graph_mod.SNIPPET} "
+              + ("up to date" if old_css == graph_mod.SNIPPET_CSS else "updated" if old_css else "added")
+              + (", turned on in appearance.json" if enabling else ", already on")
+              + " (arrow labels and topic names stay the same size on screen at any zoom)")
         if args.dry_run:
-            print(f"dry run: {graph_mod.GRAPH_SETTINGS} not changed")
+            print(f"dry run: {graph_mod.GRAPH_SETTINGS}, {graph_mod.APPEARANCE} and the snippet not changed")
             return 0
         settings.parent.mkdir(exist_ok=True)
+        if old_css != graph_mod.SNIPPET_CSS:
+            snippet.parent.mkdir(exist_ok=True)
+            vault_mod.write_atomic(snippet, graph_mod.SNIPPET_CSS.encode())
+        if enabling:
+            looks_backup = appearance.with_name("appearance.json.akasha-backup")
+            if appearance.is_file() and not looks_backup.exists():
+                shutil.copy2(appearance, looks_backup)
+                print(f"backed up your previous appearance settings to {looks_backup.relative_to(vault.root)}")
+            vault_mod.write_atomic(appearance, (json.dumps(looks_merged, indent=2) + "\n").encode())
         backup = settings.with_name("graph.json.akasha-backup")
         if settings.is_file() and not backup.exists():
             shutil.copy2(settings, backup)
             print(f"backed up your previous settings to {backup.relative_to(vault.root)}")
         vault_mod.write_atomic(settings, (json.dumps(merged, indent=2) + "\n").encode())
-        print(f"wrote {graph_mod.GRAPH_SETTINGS}. If Obsidian is open, close and reopen the Graph view (or reload the app); "
-              "Obsidian rewrites this file from memory when it closes.")
+        print(f"wrote {graph_mod.GRAPH_SETTINGS}. If Obsidian is open, reload it (Command palette: \"Reload app without "
+              "saving\"), or close and reopen the Graph view; Obsidian rewrites these files from memory when it closes.")
         return 0
 
     canvas = graph_mod.canvas_text(graph_mod.canvas_map(g, note_schema))

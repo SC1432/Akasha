@@ -22,10 +22,29 @@ from .plan import link_targets
 from .vault import Vault
 
 __all__ = ["Graph", "build", "stats", "obsidian_preset", "merge_graph_settings", "canvas_map",
-           "TYPE_COLORS", "MAP", "GRAPH_SETTINGS"]
+           "TYPE_COLORS", "MAP", "GRAPH_SETTINGS", "SNIPPET", "SNIPPET_CSS", "APPEARANCE", "merge_appearance"]
 
 MAP = "wiki/map.canvas"
 GRAPH_SETTINGS = ".obsidian/graph.json"
+APPEARANCE = ".obsidian/appearance.json"
+SNIPPET_NAME = "akasha-canvas"
+SNIPPET = f".obsidian/snippets/{SNIPPET_NAME}.css"
+# Obsidian (checked in 1.15.1's app.css) sizes canvas arrow labels as font-size * --zoom-multiplier and
+# sets --zoom-multiplier to sqrt(1/zoom), so on screen a label still shrinks with sqrt(zoom). Multiplying
+# by it twice cancels the zoom: labels and topic names stay the same size on screen at any zoom.
+SNIPPET_CSS = """/* Akasha (written by `akashactl graph obsidian`): canvas arrow labels and group names stay
+   readable at any zoom. Obsidian scales them by --zoom-multiplier = sqrt(1/zoom); squaring it
+   cancels the zoom. Turn off in Settings > Appearance > CSS snippets. */
+.canvas-path-label {
+  font-size: calc(var(--font-ui-medium) * var(--zoom-multiplier) * var(--zoom-multiplier));
+  padding: calc(var(--size-2-3) * var(--zoom-multiplier) * var(--zoom-multiplier));
+}
+.canvas-group-label {
+  top: calc(-1 * var(--size-4-1) * var(--zoom-multiplier) * var(--zoom-multiplier));
+  transform: translateY(-100%) scale(calc(var(--zoom-multiplier) * var(--zoom-multiplier)));
+  max-width: calc(100% / var(--zoom-multiplier) / var(--zoom-multiplier));
+}
+"""
 # Obsidian stores colours as {"a": alpha, "rgb": int}; canvas uses preset colour ids "1".."6".
 TYPE_COLORS = {
     "source": (0x4E79A7, "5"),    # blue
@@ -173,6 +192,16 @@ def merge_graph_settings(current: dict, groups: list[dict], search: str) -> tupl
         notes.append(f"your search filter {existing_search!r} kept; add {search!r} to hide Akasha's system pages")
     merged.setdefault("showArrow", True)
     return merged, notes
+
+
+def merge_appearance(current: dict) -> tuple[dict, bool]:
+    """Turn Akasha's CSS snippet on in .obsidian/appearance.json, keeping every other setting and snippet."""
+    merged = dict(current)
+    enabled = [s for s in current.get("enabledCssSnippets", []) if isinstance(s, str)]
+    if SNIPPET_NAME in enabled:
+        return merged, False
+    merged["enabledCssSnippets"] = enabled + [SNIPPET_NAME]
+    return merged, True
 
 
 # --- Canvas map ----------------------------------------------------------------------------

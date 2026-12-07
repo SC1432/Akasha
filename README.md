@@ -89,7 +89,7 @@ claude --plugin-dir ~/code/akasha
 | `undo` | Revert the last Akasha operation (repeat to step back); refuses if you've edited those files since |
 | `recover [--dry-run]` | Clean up after an interrupted write |
 | `pending`, `search`, `concepts`, `projects`, `brief`, `course-status`, `lint`, `validate`, `hash` | Read-only queries (`concepts` lists concept and entity pages with aliases, sources and length) |
-| `graph stats \| obsidian \| map` | Wiki graph: hubs and clusters (read-only), Obsidian Graph view colour preset (merged, backed up), Canvas topic map of concepts and entities (one commit) |
+| `graph stats \| obsidian \| map` | Wiki graph: hubs and clusters (read-only), Obsidian Graph view colour preset plus a CSS snippet that keeps map labels readable at any zoom (merged, backed up), Canvas topic map of concepts and entities (one commit) |
 | `drop`, `fetch` | Put text, links or files into `inbox/`; fetch the text behind captured links (web, YouTube captions, Instagram captions) |
 | `bot token \| pair \| run` | Private Telegram capture bot for your phone |
 | `digest morning \| weekly [--send]` | Deterministic digests, sent by Telegram; never writes to the vault |
