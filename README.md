@@ -87,7 +87,7 @@ claude --plugin-dir ~/code/akasha
 | `apply <plan> [--dry-run] [--diff]` | Validate and apply a write plan as one commit |
 | `undo` | Revert the last Akasha operation (repeat to step back); refuses if you've edited those files since |
 | `recover [--dry-run]` | Clean up after an interrupted write |
-| `pending`, `search`, `projects`, `brief`, `course-status`, `lint`, `validate`, `hash` | Read-only queries |
+| `pending`, `search`, `concepts`, `projects`, `brief`, `course-status`, `lint`, `validate`, `hash` | Read-only queries (`concepts` lists concept and entity pages with aliases, sources and length) |
 | `graph stats \| obsidian \| map` | Wiki graph: hubs and clusters (read-only), Obsidian Graph view colour preset (merged, backed up), Canvas map (one commit) |
 | `drop`, `fetch` | Put text, links or files into `inbox/`; fetch the text behind captured links (web, YouTube captions, Instagram captions) |
 | `bot token \| pair \| run` | Private Telegram capture bot for your phone |

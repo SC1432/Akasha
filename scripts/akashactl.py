@@ -328,6 +328,28 @@ def cmd_search(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_concepts(args: argparse.Namespace) -> int:
+    """Concept and entity pages with their names, sources and length (read-only), for ingest to build on."""
+    from lib import concepts as concepts_mod
+    from lib.pages import load_pages
+
+    try:
+        vault = vault_mod.open_vault(args.vault)
+    except vault_mod.VaultError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    items = concepts_mod.entries(load_pages(vault))
+    if args.json:
+        print(json.dumps([e.as_dict() for e in items], indent=2))
+        return 0
+    for e in items:
+        aka = f" (also: {', '.join(e.aliases)})" if e.aliases else ""
+        flags = ", thin" if e.thin else ("" if e.generated else ", yours")
+        print(f"{e.type:7} {e.slug}: {e.title}{aka} [{e.sources} source{'s' * (e.sources != 1)}, {e.words} words{flags}]")
+    print(f"{len(items)} concept and entity page{'s' * (len(items) != 1)}")
+    return 0
+
+
 def cmd_projects(args: argparse.Namespace) -> int:
     """List projects with next actions and stale flags (read-only)."""
     import datetime
@@ -808,6 +830,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--limit", type=int, default=10, help="maximum results (default 10)")
     p.add_argument("--json", action="store_true", help="print results as JSON")
     p.set_defaults(func=cmd_search)
+
+    p = sub.add_parser("concepts", help="list concept and entity pages with aliases, sources and length (read-only)")
+    p.add_argument("--vault", default=".", help="vault root (default: current directory)")
+    p.add_argument("--json", action="store_true", help="print as JSON")
+    p.set_defaults(func=cmd_concepts)
 
     p = sub.add_parser("projects", help="list projects with next actions and stale flags (read-only)")
     p.add_argument("--vault", default=".", help="vault root (default: current directory)")

@@ -83,6 +83,18 @@ def lint(vault: Vault, note_schema: dict, today: datetime.date | None = None) ->
             for heading in _empty_sections(p.body):
                 add("warning", "empty-section", p.path, f"section '{heading}' is empty")
 
+    # Concept and entity pages: thin ones (one source, few words) and look-alikes under two names.
+    from .concepts import THIN_WORDS, entries, similar_pairs
+
+    knowledge = entries(pages)
+    for e in knowledge:
+        if e.thin:
+            add("info", "thin-page", e.path,
+                f"one source and {e.words} words (under {THIN_WORDS}); it grows when another source covers it, "
+                "or fold it into a broader page")
+    for a, b in similar_pairs([e for e in knowledge if e.generated]):
+        add("warning", "similar-pages", a.path, f"looks like the same {a.type} as {b.path}; merge them into one")
+
     # Sources: raw copy present and intact.
     manifest = load_manifest(vault)
     for p in pages:

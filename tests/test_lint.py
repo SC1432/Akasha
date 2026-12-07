@@ -159,7 +159,7 @@ def test_lint_cli(ctx):
     vault = ctx[0]
     out = run("lint", cwd=vault)
     assert out.returncode == 1 and out.stdout.startswith("ERROR (1)")
-    assert out.stdout.strip().endswith("lint: 1 error, 1 warning, 1 info")
+    assert out.stdout.strip().endswith("lint: 1 error, 1 warning, 2 info")  # + the thin fixture concept
     data = json.loads(run("lint", "--json", "--sample", "2", cwd=vault).stdout)
     assert {f["check"] for f in data["findings"]} >= {"source-raw", "orphan"} and data["review_sample"] == []
     (vault / "wiki/sources/spaced-repetition-video.md").unlink()
@@ -185,3 +185,36 @@ def test_reviewer_agent_and_lint_skill():
     for needle in ("akashactl lint --sample", "akasha:reviewer", "run_in_background: false", "--dry-run", "explicit yes",
                    "outside the vault", "recover --dry-run"):
         assert needle in body
+
+
+# --- concept growth: thin and look-alike pages, the concepts listing -------------------------
+
+
+def test_thin_and_similar_pages(ctx):
+    vault = ctx[0]
+    long_body = "Wave refraction bends waves as they slow in shallow water. " * 20
+    (vault / "wiki/concepts/wave-refraction.md").write_text(concept("Wave refraction", body=long_body))
+    (vault / "wiki/concepts/refraction-of-waves.md").write_text(concept("Refraction of waves"))
+    (vault / "wiki/concepts/groynes.md").write_text(concept(
+        "Groynes", sources=('"[[spaced-repetition-video]]"', '"[[other]]"')))
+    thin = {f.path for f in findings(ctx, "thin-page")}
+    assert "wiki/concepts/refraction-of-waves.md" in thin
+    assert "wiki/concepts/wave-refraction.md" not in thin  # long enough
+    assert "wiki/concepts/groynes.md" not in thin           # two sources: already growing
+    similar = findings(ctx, "similar-pages")
+    assert [(f.path, f.severity) for f in similar] == [("wiki/concepts/refraction-of-waves.md", "warning")]
+    assert "wiki/concepts/wave-refraction.md" in similar[0].message
+
+
+def test_concepts_listing(ctx):
+    vault = ctx[0]
+    (vault / "wiki/concepts/wave-refraction.md").write_text(
+        concept("Wave refraction").replace("tags: []\n", "tags: []\naliases: [Refraction]\n"))
+    out = run("concepts", cwd=vault)
+    assert out.returncode == 0, out.stderr
+    line = next(ln for ln in out.stdout.splitlines() if "wave-refraction" in ln)
+    assert line.startswith("concept wave-refraction: Wave refraction (also: Refraction) [1 source,")
+    assert line.endswith("thin]")
+    data = json.loads(run("concepts", "--json", cwd=vault).stdout)
+    entry = next(e for e in data if e["slug"] == "wave-refraction")
+    assert entry["aliases"] == ["Refraction"] and entry["thin"] is True and entry["type"] == "concept"

@@ -26,6 +26,8 @@ Ask which findings the user wants fixed. Then build **one** plan covering them, 
 - **dead-link:** point the link at the right existing page (`akashactl search`), or remove it. Don't create empty stub pages.
 - **empty-section:** remove the heading, or fill it from the page's own sources.
 - **orphan:** add a link to it from the most related concept or source page.
+- **similar-pages:** merge into the page with more sources: fold the other page's explanation, source bullets, quotes and `sources` into it, add its title to `aliases`, and point links at the kept page. Akasha can't delete pages yet, so tell the user the duplicate can be deleted in Obsidian afterwards.
+- **thin-page:** nothing to fix now; it grows when a later source covers it. If it's really part of a broader page, fold it in as for similar-pages.
 - **frontmatter (error):** correct the field as the message says. Leave user pages (no `generated: true`) alone and just report them.
 - **reviewer findings:** replace misquotes with the exact source text, tone down or remove unsupported claims, and add missing main points.
 - **course-stale:** don't fix in this plan; suggest `/akasha:course <code>`.
