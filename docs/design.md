@@ -72,6 +72,7 @@ akasha/
     project/SKILL.md     create, update, pause, close projects
     course/SKILL.md      school notes -> study pages
     brief/SKILL.md       on-demand version of the session brief
+    undo/SKILL.md        take back the last operation, dry run first
   agents/
     source-reader.md     reads one untrusted source, returns a draft
     reviewer.md          checks drafts and summaries against raw sources

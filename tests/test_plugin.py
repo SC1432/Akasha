@@ -158,5 +158,5 @@ def test_skill_descriptions_one_line_and_rare_skills_user_invoked():
         desc = [line for line in head.splitlines() if line.startswith("description:")]
         assert len(desc) == 1 and len(desc[0]) <= 140, skill.name
         user_only = "disable-model-invocation: true" in head
-        if skill.name in ("setup", "lint", "ingest", "save", "course"):
+        if skill.name in ("setup", "lint", "ingest", "save", "course", "undo"):
             assert user_only, f"{skill.name} should be user-invoked only"

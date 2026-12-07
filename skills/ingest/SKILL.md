@@ -66,4 +66,4 @@ Either way, report the commit. Never apply a plan whose dry run was rejected.
 
 ## 3. Finish
 
-Each applied ingest moves that source's original from `inbox/` to `ingested/` (apply prints `moved ingested …`); `akashactl undo` moves it back. Run `akashactl pending` and report what's left. Remind the user that `akashactl undo` reverts the last ingest (run it once per source to step back further), and that `/akasha:ask` can now answer from these pages.
+Each applied ingest moves that source's original from `inbox/` to `ingested/` (apply prints `moved ingested …`); `akashactl undo` moves it back. Run `akashactl pending` and report what's left. Remind the user that `/akasha:undo` reverts the last ingest (once per source to step back further), and that `/akasha:ask` can now answer from these pages.

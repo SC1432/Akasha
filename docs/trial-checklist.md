@@ -171,7 +171,7 @@ claude plugin install akasha@akasha
 ```
 
 - [ ] `claude plugin list` shows `akasha@akasha` enabled, at version 0.1.0.
-- [ ] Start Claude Code in the vault without `--plugin-dir`. The brief appears, and `/akasha:` lists 9 skills.
+- [ ] Start Claude Code in the vault without `--plugin-dir`. The brief appears, and `/akasha:` lists 10 skills.
 - [ ] `akashactl --version` works from Claude's Bash tool. Ask Claude to run it.
 
 ## 10. Phone capture and digests (Phase 7)
@@ -207,7 +207,7 @@ Paste this into a new session, or fill it into `devlog/YYYY-MM-DD.md`. Specifics
 - Course: summary faithful? questions good for active recall? refresh touched only the changed note?
 - Lint and reviewer: useful findings? false alarms?
 - Graph: colours applied? map readable?
-- Installed plugin: install worked? 9 skills? brief without --plugin-dir?
+- Installed plugin: install worked? 10 skills? brief without --plugin-dir?
 - Phone: web / YouTube / Instagram / screenshot / note / PDF: worked or the exact reply; digests arrived? launchd jobs running?
 - Confusing or annoying moments: ...
 - Bugs (exact messages): ...

@@ -72,6 +72,7 @@ claude --plugin-dir ~/code/akasha
 | `/akasha:save [title]` | Yes, after dry run | Keep the last answer as a question page |
 | `/akasha:project …` | Yes, after dry run | `new`, `update`, `pause`, `close`, `list` |
 | `/akasha:brief` | No | Show the session brief on demand |
+| `/akasha:undo [n]` | Yes, after dry run | Take back the last Akasha operation (or the last n), one at a time |
 | `/akasha:course <code> [notes folder]` | Yes, after dry run | Build or refresh a course summary and active-recall review |
 | `/akasha:lint [n]` | Fixes only, after dry run | Health report, reviewer check on a sample, fixes as a plan |
 | `/akasha:graph [stats \| obsidian \| map]` | After dry run | Hubs, clusters and isolated pages; colours Obsidian's Graph view by note type; draws `wiki/map.canvas` |
@@ -114,7 +115,7 @@ Phone capture setup, step by step: [docs/phone-capture.md](docs/phone-capture.md
 | Path | What it holds |
 | --- | --- |
 | `.claude-plugin/` | `plugin.json` (manifest) and `marketplace.json` (install from GitHub) |
-| `skills/`, `agents/`, `hooks/` | Plugin components: 9 skills, the `source-reader` and `reviewer` agents, the SessionStart brief |
+| `skills/`, `agents/`, `hooks/` | Plugin components: 10 skills, the `source-reader` and `reviewer` agents, the SessionStart brief |
 | `bin/akashactl`, `scripts/` | The writer CLI and its standard-library modules |
 | `schema/note-types.toml` | Note types: folder, required fields, statuses |
 | `templates/` | Page shapes: source, concept, entity, project, course summary and review |
