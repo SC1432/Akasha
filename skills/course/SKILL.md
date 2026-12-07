@@ -24,9 +24,9 @@ Run `akashactl course-status <code> --hashes`, adding `--notes <folder>` the fir
 1. **Read** each note you need (new and changed, or all of them on a first build). For a big course, do at most 8 notes per run and say what's left.
 2. **Summary sections.** One `## <topic>` per note, starting with `<!-- akasha:from <note path> -->`. Give three to eight bullets of what matters for an exam, in plain words, ending with a link back to the note. Keep the note's own terms and examples, add nothing the note doesn't support, and mark any gap you notice as a question rather than filling it in.
 3. **Review sections.** Same topics and markers. Write three to six questions per note that make the reader **produce** the idea: explain, compare, apply, or work an example. Avoid yes/no and recognition questions. Each question is a collapsed callout, `> [!question]- <question>`, with a short answer inside, then a link to the note. If the note says what the exam will ask, include that question.
-4. **Concepts.** For ideas that deserve their own page, run `akashactl search <idea>`.
-   - **Existing generated concept page:** update it, with its `base_hash` from `akashactl hash`. Add the summary page to `sources` and add a bullet.
-   - **No page yet:** create one from `${CLAUDE_PLUGIN_ROOT}/templates/concept.md`, with `sources` set to `"[[wiki/courses/<code>/summary]]"`.
+4. **Concepts.** Run `akashactl concepts` once and match the course's main ideas against it by meaning (a synonym or plural is the same page).
+   - **Existing generated concept page:** update it, with its `base_hash` from `akashactl hash`: add the summary page to `sources` and a bullet under "What the sources say", and rewrite the opening and "In depth" to fold in what the notes add, citing `[[wiki/courses/<code>/summary]]`. Keep every existing source bullet and quote.
+   - **No page yet:** only for an idea the notes explain (a definition plus a specific claim, step or example); narrow details go into a broader page. Create it from `${CLAUDE_PLUGIN_ROOT}/templates/concept.md`, with `sources` set to `"[[wiki/courses/<code>/summary]]"`.
 
    Link concepts from the summary bullets.
 5. **Frontmatter.** `built_from` lists every note the page now covers, using the exact values printed by `--hashes`. Entries for unchanged notes stay; changed ones get their new value; removed ones are dropped. `notes` is the folder. `status: current`; `updated` is today.
