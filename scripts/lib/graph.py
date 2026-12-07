@@ -4,13 +4,16 @@ Obsidian already draws a graph of any vault's [[links]]. This adds what makes it
 - `stats`: which pages are hubs, which stand alone, and how the wiki splits into clusters (read-only);
 - `obsidian_preset`: colour groups per note type (plus personal notes in grey) merged into
   .obsidian/graph.json, and a filter hiding index/log/hot/now, which link to everything;
-- `canvas_map`: wiki/map.canvas, a JSON Canvas with one group per note type and an arrow per link.
+- `canvas_map`: wiki/map.canvas, a JSON Canvas topic map: concepts and entities grouped by topic
+  around their most-cited page, with labelled arrows only where pages link to each other.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
+import math
+import re
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 
@@ -174,50 +177,216 @@ def merge_graph_settings(current: dict, groups: list[dict], search: str) -> tupl
 
 # --- Canvas map ----------------------------------------------------------------------------
 
-NODE_W, NODE_H, GAP, PAD, COLS, HEADER = 280, 70, 30, 40, 3, 60
+GAP, PAD, HEADER = 30, 50, 60
+CARD_W, CARD_H, HUB_W, HUB_H = 260, 90, 340, 120
+RING_RX, RING_RY, RING_SIZES, TOPIC_MAX = 420, 230, (6, 12), 19  # hub + 6 + 12 cards; the rest are listed
+BUSY, KEEP_LINKS = 8, 2  # in a topic of more than BUSY cards, draw each card's KEEP_LINKS strongest links
+ROW_WIDTH, GROUP_GAP, LOOSE_COLS = 3600, 160, 4
+MAP_TYPES = ("concept", "entity")
+LABEL_RE = re.compile(r"^\s*[-*]\s*\[\[([^\]]+)\]\]\s*[:–—-]\s*(.+)$")
+LABEL_MAX = 40
 
 
 def _id(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()[:16]
 
 
-def canvas_map(g: Graph, note_schema: dict) -> dict:
-    """JSON Canvas 1.0: a group per note type (plus 'Your pages'), file nodes in a grid, an edge per link."""
-    order = list(note_schema["types"])
-    columns: dict[str, list[str]] = {t: [] for t in order}
-    columns["yours"] = []
-    for path, page in sorted(g.nodes.items()):
-        t = (page.meta or {}).get("type") if page.generated else None
-        columns[t if t in columns else "yours"].append(path)
+def _sources_of(page: Page) -> set[str]:
+    """The source pages a concept or entity cites in `sources`, as lowercase file names."""
+    out = set()
+    for item in (page.meta or {}).get("sources") or []:
+        for target in link_targets(str(item)) or [str(item)]:
+            name = PurePosixPath(target.strip().strip('"').lower()).name
+            out.add(name[: -len(".md")] if name.endswith(".md") else name)
+    return out
 
-    nodes, x = [], 0
-    for key, paths in columns.items():
-        if not paths:
-            continue
-        cols = min(COLS, len(paths))
-        rows = -(-len(paths) // cols)
-        width = PAD * 2 + cols * NODE_W + (cols - 1) * GAP
-        height = HEADER + PAD + rows * NODE_H + (rows - 1) * GAP + PAD
-        label = note_schema["types"][key].get("label", key) if key in note_schema["types"] else "Your pages"
-        color = TYPE_COLORS.get(key, (0, ""))[1]
-        group = {"id": _id("group:" + key), "type": "group", "label": f"{label} ({len(paths)})",
-                 "x": x, "y": 0, "width": width, "height": height}
+
+def _edge_label(page: Page, target_stem: str) -> str:
+    """The note after a link in a bullet like "- [[groynes]]: walls that trap sediment", shortened."""
+    for line in page.body.splitlines():
+        m = LABEL_RE.match(line)
+        if m and PurePosixPath(m.group(1).split("|")[0].strip().lower()).name.removesuffix(".md") == target_stem:
+            text = m.group(2).strip().rstrip(".")
+            return text if len(text) <= LABEL_MAX else text[: LABEL_MAX - 1].rstrip() + "…"
+    return ""
+
+
+def _communities(nodes: list[str], weight: dict[frozenset, int]) -> list[list[str]]:
+    """Topic groups by label propagation (deterministic): each page joins the group it is most tied
+    to, by direct links (weight 3) and shared sources (1 each). Unlike plain connected components,
+    one broad source citing everything doesn't merge the whole wiki into a single blob."""
+    neighbours: dict[str, dict[str, int]] = {n: {} for n in nodes}
+    for pair, w in weight.items():
+        a, b = sorted(pair)
+        neighbours[a][b] = neighbours[a].get(b, 0) + w
+        neighbours[b][a] = neighbours[b].get(a, 0) + w
+    label = {n: n for n in nodes}
+    for _ in range(30):
+        changed = False
+        for n in nodes:
+            if not neighbours[n]:
+                continue
+            score: dict[str, int] = {}
+            for m, w in neighbours[n].items():
+                score[label[m]] = score.get(label[m], 0) + w
+            score[label[n]] = score.get(label[n], 0)  # staying put wins ties
+            best = max(sorted(score), key=lambda lab: (score[lab], lab == label[n]))
+            if best != label[n]:
+                label[n], changed = best, True
+        if not changed:
+            break
+    groups: dict[str, list[str]] = {}
+    for n in nodes:
+        groups.setdefault(label[n], []).append(n)
+    return sorted((sorted(g) for g in groups.values()), key=lambda g: (-len(g), g[0]))
+
+
+def _card(page: Page, n_sources: int, hub: bool) -> str:
+    meta = page.meta or {}
+    stem = PurePosixPath(page.path).stem
+    status = meta.get("status") if isinstance(meta.get("status"), str) else ""
+    detail = " · ".join(x for x in (f"{n_sources} source{'s' * (n_sources != 1)}", status) if x)
+    return f"{'##' if hub else '###'} [[{stem}|{page.title}]]\n{detail}"
+
+
+def canvas_map(g: Graph, note_schema: dict) -> dict:
+    """JSON Canvas 1.0 topic map: concepts and entities only (sources, questions and the rest are
+    summarised, not drawn), one group per topic with its most-cited page in the middle and the
+    others in a ring around it, and an arrow only where pages link to each other, labelled with
+    the page's own note on that link. Pages with no topic yet sit together in one group."""
+    pages = {p: pg for p, pg in g.nodes.items() if (pg.meta or {}).get("type") in MAP_TYPES and pg.generated}
+    srcs = {p: _sources_of(pg) for p, pg in pages.items()}
+    nodes_list = sorted(pages)
+    weight: dict[frozenset, int] = {}
+    links = {(a, b) for a, b in g.edges if a in pages and b in pages}
+    for a, b in links:
+        key = frozenset((a, b))
+        weight[key] = weight.get(key, 0) + 3
+    for i, a in enumerate(nodes_list):
+        for b in nodes_list[i + 1:]:
+            shared = len(srcs[a] & srcs[b])
+            if shared:
+                key = frozenset((a, b))
+                weight[key] = weight.get(key, 0) + shared
+    degree = {p: 0 for p in pages}
+    for pair in weight:
+        for p in pair:
+            degree[p] += 1
+    rank = lambda p: (-(len(srcs[p]) + degree[p]), -len(srcs[p]), p)  # noqa: E731  most cited + connected
+
+    topics = [c for c in _communities(nodes_list, weight) if len(c) > 1]
+    loose = sorted(p for p in nodes_list if not any(p in c for c in topics))
+
+    out_nodes: list[dict] = []
+    shown: set[str] = set()
+    counts = {t: 0 for t in note_schema["types"]}
+    for pg in g.nodes.values():
+        t = (pg.meta or {}).get("type")
+        if t in counts and pg.generated:
+            counts[t] += 1
+    legend = ", ".join(f"{n} {note_schema['types'][t].get('label', t).lower()}" for t, n in counts.items() if n)
+    out_nodes.append({"id": _id("title"), "type": "text", "x": 0, "y": 0, "width": 760, "height": 150,
+                      "text": f"# Wiki map\n{legend or 'empty wiki'}. Each box is a topic, centred on its most-cited "
+                              f"page; arrows are links between pages. Green: concept, orange: entity. "
+                              f"Rebuild with `akashactl graph map`."})
+
+    def place(group_nodes: list[dict], width: int, height: int, label: str, cursor: list[int], row_h: list[int]):
+        if cursor[0] and cursor[0] + width > ROW_WIDTH:
+            cursor[0], cursor[1], row_h[0] = 0, cursor[1] + row_h[0] + GROUP_GAP, 0
+        dx, dy = cursor[0], cursor[1]
+        out_nodes.append({"id": _id("group:" + label), "type": "group", "label": label,
+                          "x": dx, "y": dy, "width": width, "height": height})
+        for n in group_nodes:
+            n["x"] += dx
+            n["y"] += dy
+            out_nodes.append(n)
+        cursor[0] += width + GROUP_GAP
+        row_h[0] = max(row_h[0], height)
+
+    def card(p: str, x: int, y: int, hub: bool) -> dict:
+        t = pages[p].meta.get("type")
+        shown.add(p)
+        node = {"id": _id("file:" + p), "type": "text", "text": _card(pages[p], len(srcs[p]), hub),
+                "x": x, "y": y, "width": HUB_W if hub else CARD_W, "height": HUB_H if hub else CARD_H}
+        color = TYPE_COLORS.get(t, (0, ""))[1]
         if color:
-            group["color"] = color
-        nodes.append(group)
-        for i, path in enumerate(paths):
+            node["color"] = color
+        return node
+
+    cursor, row_h = [0, 150 + GROUP_GAP], [0]
+    for topic in topics:
+        members = sorted(topic, key=rank)
+        hub, rest = members[0], members[1:]
+        visible, hidden = rest[: TOPIC_MAX - 1], rest[TOPIC_MAX - 1:]
+        if len(visible) <= 2:  # a small topic: hub and the rest in one row, no ring
+            width = 2 * PAD + HUB_W + len(visible) * (CARD_W + 2 * GAP)
+            height = HEADER + 2 * PAD + HUB_H
+            group_nodes = [card(hub, PAD, HEADER + PAD, True)]
+            for j, p in enumerate(visible):
+                group_nodes.append(card(p, PAD + HUB_W + 2 * GAP + j * (CARD_W + 2 * GAP),
+                                        HEADER + PAD + (HUB_H - CARD_H) // 2, False))
+            place(group_nodes, width, height, f"{pages[hub].title} ({len(topic)})", cursor, row_h)
+            continue
+        rings, i, ring = [], 0, 0
+        while i < len(visible):
+            size = RING_SIZES[min(ring, len(RING_SIZES) - 1)]
+            rings.append(visible[i: i + size])
+            i += size
+            ring += 1
+        radius_x = [RING_RX * (k + 1) for k in range(len(rings))]
+        radius_y = [RING_RY * (k + 1) for k in range(len(rings))]
+        outer_x, outer_y = (radius_x[-1], radius_y[-1]) if rings else (0, 0)
+        width = 2 * outer_x + CARD_W + 2 * PAD
+        height = HEADER + 2 * outer_y + CARD_H + 2 * PAD + (CARD_H + GAP if hidden else 0)
+        width = max(width, HUB_W + 2 * PAD)
+        cx, cy = width // 2, HEADER + PAD + outer_y + CARD_H // 2
+        group_nodes = [card(hub, cx - HUB_W // 2, cy - HUB_H // 2, True)]
+        for k, members_k in enumerate(rings):
+            for j, p in enumerate(members_k):
+                angle = 2 * math.pi * j / len(members_k) - math.pi / 2 + (k * 0.4)
+                x = round(cx + radius_x[k] * math.cos(angle)) - CARD_W // 2
+                y = round(cy + radius_y[k] * math.sin(angle)) - CARD_H // 2
+                group_nodes.append(card(p, x, y, False))
+        if hidden:
+            names = ", ".join(f"[[{PurePosixPath(p).stem}|{pages[p].title}]]" for p in hidden)
+            group_nodes.append({"id": _id("more:" + hub), "type": "text", "text": f"Also in this topic: {names}",
+                                "x": PAD, "y": height - PAD - CARD_H, "width": width - 2 * PAD, "height": CARD_H})
+        place(group_nodes, width, height, f"{pages[hub].title} ({len(topic)})", cursor, row_h)
+
+    if loose:
+        cols = min(LOOSE_COLS, len(loose))
+        rows = -(-len(loose) // cols)
+        width = 2 * PAD + cols * CARD_W + (cols - 1) * GAP
+        height = HEADER + 2 * PAD + rows * CARD_H + (rows - 1) * GAP
+        group_nodes = []
+        for i, p in enumerate(sorted(loose, key=rank)):
             r, c = divmod(i, cols)
-            node = {"id": _id("file:" + path), "type": "file", "file": path,
-                    "x": x + PAD + c * (NODE_W + GAP), "y": HEADER + PAD + r * (NODE_H + GAP),
-                    "width": NODE_W, "height": NODE_H}
-            if color:
-                node["color"] = color
-            nodes.append(node)
-        x += width + 2 * GAP
-    edges = [{"id": _id(f"edge:{a}->{b}"), "fromNode": _id("file:" + a), "toNode": _id("file:" + b),
-              "fromSide": "right", "toSide": "left", "toEnd": "arrow"}
-             for a, b in sorted(g.edges)]
-    return {"nodes": nodes, "edges": edges}
+            group_nodes.append(card(p, PAD + c * (CARD_W + GAP), HEADER + PAD + r * (CARD_H + GAP), False))
+        place(group_nodes, width, height, f"Not linked to a topic yet ({len(loose)})", cursor, row_h)
+
+    topic_of = {p: i for i, t in enumerate(topics) for p in t}
+    busy = {i for i, t in enumerate(topics) if len(t) > BUSY}
+    keep: set[frozenset] = set()
+    for p in shown:
+        linked = sorted({b for a, b in links if a == p} | {a for a, b in links if b == p},
+                        key=lambda q: (-weight.get(frozenset((p, q)), 0), q))
+        keep.update(frozenset((p, q)) for q in linked[:KEEP_LINKS])
+    edges, done = [], set()
+    for a, b in sorted(links):
+        pair = frozenset((a, b))
+        if a not in shown or b not in shown or pair in done:
+            continue
+        if topic_of.get(a) == topic_of.get(b) and topic_of.get(a) in busy and pair not in keep:
+            continue  # a busy topic: only each card's strongest links, so the picture stays readable
+        done.add(frozenset((a, b)))
+        edge = {"id": _id(f"edge:{a}->{b}"), "fromNode": _id("file:" + a), "toNode": _id("file:" + b), "toEnd": "arrow"}
+        if (b, a) in links:
+            edge["fromEnd"] = "arrow"
+        label = _edge_label(pages[a], PurePosixPath(b).stem) or ((b, a) in links and _edge_label(pages[b], PurePosixPath(a).stem))
+        if label:
+            edge["label"] = label
+        edges.append(edge)
+    return {"nodes": out_nodes, "edges": edges}
 
 
 def canvas_text(canvas: dict) -> str:

@@ -80,20 +80,60 @@ def test_obsidian_preset_and_merge():
     assert graph_mod.merge_graph_settings({}, groups, search)[0]["search"] == search
 
 
+def inside(node, group):
+    return (group["x"] <= node["x"] and node["x"] + node["width"] <= group["x"] + group["width"]
+            and group["y"] <= node["y"] and node["y"] + node["height"] <= group["y"] + group["height"])
+
+
 def test_canvas_map(rich):
-    _, v = rich
+    vault, v = rich
+    page(vault, "wiki/concepts/recall.md", "Recall",
+         "Part of [[memory]] and [[Spaced-Repetition]].\n\n## Related\n\n- [[memory]]: recall strengthens what memory keeps")
     g = graph_mod.build(v)
     canvas = graph_mod.canvas_map(g, schema.load())
     groups = [n for n in canvas["nodes"] if n["type"] == "group"]
-    files = [n for n in canvas["nodes"] if n["type"] == "file"]
-    assert [x["label"] for x in groups] == ["Sources (1)", "Concepts (6)", "Entities (1)", "Questions (1)", "Your pages (1)"]
-    assert {f["file"] for f in files} == set(g.nodes) and len(canvas["edges"]) == len(g.edges)
+    cards = [n for n in canvas["nodes"] if n["type"] == "text" and n["id"] != graph_mod._id("title")]
+    texts = " ".join(c["text"] for c in cards)
+    # Only generated concepts and entities: no sources, questions or the user's own page.
+    assert "[[why|" not in texts and "[[mine|" not in texts and "[[memory|Memory]]" in texts
+    labels = [x["label"] for x in groups]
+    assert labels[0] == "Recall (4)"  # most linked within the concept-only view
+    for c in cards:  # every card sits inside a group
+        assert any(inside(c, grp) for grp in groups), c
+    hub = next(c for c in cards if "[[recall|Recall]]" in c["text"])
+    assert hub["text"].startswith("## ") and hub["width"] > cards[-1]["width"]
     ids = {n["id"] for n in canvas["nodes"]}
     assert all(e["fromNode"] in ids and e["toNode"] in ids for e in canvas["edges"])
-    for f in files:  # every file node sits inside its group
-        grp = next(x for x in groups if x["x"] <= f["x"] and f["x"] + f["width"] <= x["x"] + x["width"])
-        assert grp["y"] <= f["y"] and f["y"] + f["height"] <= grp["y"] + grp["height"]
+    edge = next(e for e in canvas["edges"] if e["fromNode"] == graph_mod._id("file:wiki/concepts/recall.md")
+                and e["toNode"] == graph_mod._id("file:wiki/concepts/memory.md"))
+    assert edge["label"] == "recall strengthens what memory keeps"
+    for a in groups:  # groups don't overlap
+        for b in groups:
+            if a is not b:
+                assert (a["x"] + a["width"] <= b["x"] or b["x"] + b["width"] <= a["x"]
+                        or a["y"] + a["height"] <= b["y"] or b["y"] + b["height"] <= a["y"])
     assert graph_mod.canvas_map(g, schema.load()) == canvas  # deterministic
+
+
+def test_topics_split_by_shared_sources_not_one_blob(fixture_vault):
+    """Two topics that share one broad source stay two topics."""
+    v = fixture_vault
+    def concept(slug, title, sources, body=""):
+        src = "\n".join(f'  - "[[{s}]]"' for s in sources)
+        (v / f"wiki/concepts/{slug}.md").write_text(
+            f"---\ntype: concept\ntitle: {title}\nstatus: seed\ncreated: 2026-12-01\nupdated: 2026-12-01\n"
+            f"tags: []\ngenerated: true\nsources:\n{src}\n---\n# {title}\n\n{body}\n")
+    for slug in ("drift", "groynes", "spits", "refraction"):
+        concept(slug, slug.title(), ["coast-lecture", "coast-trip", "overview"])
+    for slug in ("dunes", "deflation", "ventifacts"):
+        concept(slug, slug.title(), ["desert-lecture", "desert-notes"])
+    concept("loess", "Loess", ["desert-lecture", "desert-notes", "overview"])
+    g = graph_mod.build(vault_mod.open_vault(v))
+    canvas = graph_mod.canvas_map(g, schema.load())
+    labels = sorted(n["label"] for n in canvas["nodes"] if n["type"] == "group")
+    print(labels)
+    sizes = sorted(int(lab.rsplit("(", 1)[1][:-1]) for lab in labels if "topic yet" not in lab)
+    assert sizes[-2:] == [4, 4]  # coast and desert stay separate despite the shared overview
 
 
 def test_cli_stats(rich):

@@ -744,8 +744,11 @@ def cmd_graph(args: argparse.Namespace) -> int:
 
     canvas = graph_mod.canvas_text(graph_mod.canvas_map(g, note_schema))
     target = vault.root / graph_mod.MAP
-    groups = sum(1 for n in json.loads(canvas)["nodes"] if n["type"] == "group")
-    print(f"{graph_mod.MAP}: {len(g.nodes)} pages in {groups} groups, {len(g.edges)} link{'s' * (len(g.edges) != 1)}")
+    data = json.loads(canvas)
+    groups = sum(1 for n in data["nodes"] if n["type"] == "group")
+    cards = sum(1 for n in data["nodes"] if n["type"] == "text" and n["text"].lstrip("#").lstrip().startswith("[["))
+    print(f"{graph_mod.MAP}: {cards} concept and entity pages in {groups} topic group{'s' * (groups != 1)}, "
+          f"{len(data['edges'])} link{'s' * (len(data['edges']) != 1)} drawn")
     old = target.read_text(encoding="utf-8") if target.is_file() else None
     if old == canvas:
         print("already up to date")

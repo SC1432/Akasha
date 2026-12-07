@@ -17,8 +17,8 @@ Work from the vault root. Obsidian already draws a graph of every `[[link]]`. Th
    - Run `akashactl graph obsidian --dry-run` and show what changes. It gives one colour per note type, grey for the user's personal notes, and hides `index`, `log`, `hot` and `now`, which link to everything. It merges: the user's own colour groups and settings stay, a backup is made the first time, and a search filter the user already set is left alone.
    - Ask for an explicit yes, then run it without `--dry-run`. Tell the user to close and reopen Graph view (or reload Obsidian), because Obsidian overwrites the file from memory when it closes.
 3. **Draw a map** (if `$ARGUMENTS` is `map`, or the user agrees).
-   - Run `akashactl graph map --dry-run` and say how many pages, groups and links it will show.
-   - After an explicit yes, run it without `--dry-run`. It writes `wiki/map.canvas` (one group per note type, an arrow per link) as one commit; `akashactl undo` removes it.
+   - Run `akashactl graph map --dry-run` and say how many pages, topic groups and links it will show.
+   - After an explicit yes, run it without `--dry-run`. It writes `wiki/map.canvas` as one commit; `akashactl undo` removes it. The map shows concepts and entities only, one box per topic (pages that share sources or link to each other), with the most-cited page large in the middle and labelled arrows where pages link. Busy topics show each page's two strongest links; pages with no topic yet are grouped together. Sources and questions are left out: they're what makes Obsidian's own graph a tangle.
    - The map doesn't update itself. `akashactl lint` says when it's out of date, and the user can rerun `akashactl graph map`.
 
 The legend for both views: sources blue, concepts green, entities orange, questions purple, courses red, projects yellow, the user's own notes grey.
