@@ -26,6 +26,7 @@ sources = "list"
 asked = "date"
 course = "string"
 built_from = "list"
+notes = "string"
 next_action = "string"
 last_touched = "date"
 
@@ -53,12 +54,13 @@ folder = "wiki/questions"
 required = ["asked"]
 statuses = ["answered", "open"]
 
-# Course pages live one level down: wiki/courses/<code>/summary.md
+# Course pages live one level down: wiki/courses/<code>/summary.md and review.md.
+# notes: the vault folder holding the course's notes; built_from: "path#<first 12 hex of sha256>" per note used.
 [types.course]
 label = "Courses"
 folder = "wiki/courses"
 subfolder = true
-required = ["course", "built_from"]
+required = ["course", "built_from", "notes"]
 statuses = ["current", "stale"]
 
 [types.project]

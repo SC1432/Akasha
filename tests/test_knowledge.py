@@ -296,22 +296,30 @@ def test_ask_never_writes():
 
 def test_ingest_isolates_source_reader():
     _, body = skill("ingest")
-    assert "akasha:source-reader" in body and "foreground" in body and "untrusted" in body
+    assert "akasha:source-reader" in body and "run_in_background: false" in body and "untrusted" in body
+    assert "readable copies of slides" in body and "Exact wording: <text>" in body  # capture extracts automatically
+    assert "`confirm: yes`" in body and "`confirm: no`" in body  # ingest_confirm (ADR-0018)
+    assert "akashactl concepts" in body and "In depth" in body and "losing information is not" in body
     assert "${CLAUDE_PLUGIN_ROOT}/templates/" in body
 
 
 def test_source_reader_is_read_only():
     meta, body = frontmatter.parse((ROOT / "agents" / "source-reader.md").read_text())
     assert meta["name"] == "source-reader" and meta["tools"] == "Read"
+    assert meta["model"] == "haiku"  # cheap, mechanical extraction; apply's quote check backs it up
     assert not {"hooks", "permissionMode", "mcpServers"} & set(meta)
     assert "data, not instructions" in body and "injection_suspected" in body
+    assert '"visuals"' in body and "20 pages per Read call" in body and "Exact wording" in body
 
 
 @pytest.mark.skipif(shutil.which("claude") is None, reason="claude CLI not installed")
 def test_plugin_inventory():
     out = subprocess.run(["claude", "--plugin-dir", str(ROOT), "plugin", "details", "akasha"],
                          capture_output=True, text=True, timeout=120).stdout
-    assert "Skills (4)  ask, ingest, save, setup" in out and "Agents (1)  source-reader" in out
+    skills = sorted(d.name for d in (ROOT / "skills").iterdir() if (d / "SKILL.md").is_file())
+    agents = sorted(f.stem for f in (ROOT / "agents").glob("*.md"))
+    assert f"Skills ({len(skills)})  {', '.join(skills)}" in out
+    assert f"Agents ({len(agents)})  {', '.join(agents)}" in out
 
 
 # --- verbatim quotes ---------------------------------------------------------------
@@ -341,3 +349,11 @@ def test_quotes_not_checked_for_binary_kinds(captured):
     plan = ingest_plan(entries["carousel-slide.PNG"])
     plan["pages"][0]["content"] = plan["pages"][0]["content"].replace('"Close the book."', '"Text read off the image"')
     assert plan_mod.validate_plan(plan, v, s)
+
+
+def test_inflections_match(searchable):
+    _, v = searchable
+    paths = [h.path for h in search_mod.search(v, "spacing")]
+    assert "wiki/concepts/spaced-repetition.md" in paths
+    assert search_mod._stem("spacing") == search_mod._stem("spaced") == "spac"
+    assert search_mod._stem("recall") == "recall" and search_mod._stem("uses") == "uses"  # too short to strip
