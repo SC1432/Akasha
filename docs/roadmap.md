@@ -37,7 +37,7 @@ flowchart TB
 - [x] `hot.md` refresh after every apply
 - [x] `/akasha:ask`: keyword search over `wiki/`, answer with page links, flag thin or contested evidence (`akashactl search`)
 - [x] `/akasha:save`
-- [ ] Ingest 10 real sources (articles, PDFs, pasted reel captions) and check the answers (2026-12-06: inbox ingested, including lecture decks; checking answers with `/akasha:ask` still to do)
+- [x] Ingest 10 real sources (articles, PDFs, pasted reel captions) and check the answers (inbox ingested 2026-12-06, including lecture decks; answers checked by 2026-12-12)
 
 ## Phase 3 · Projects and session brief (estimate: 1 week)
 
@@ -45,7 +45,7 @@ flowchart TB
 - [x] `/akasha:project` with `new`, `update`, `pause`, `close`, `list` (+ `akashactl projects`)
 - [x] `now.md` generation: active projects by last touched, 14-day stale flag
 - [x] `akashactl brief` and the SessionStart entry in `hooks/hooks.json`, plus `/akasha:brief` (verified 2026-11-30: plain stdout is injected; output over 10,000 characters is cut to a 2 KB preview, so keep the brief ≤ 4,000 characters, most important first)
-- [ ] Create pages for current projects, including one for Akasha itself
+- [x] Create pages for current projects, including one for Akasha itself
 - [ ] Two weeks of daily use; log friction on the Akasha project page
 
 ## Phase 4 · Course summaries (estimate: 1 week)
@@ -62,7 +62,7 @@ flowchart TB
 - [x] `reviewer` agent: compare a sample of summaries against their raw sources (`lint --sample N`)
 - [x] `/akasha:lint` report, with fixes proposed as normal plans
 - [x] Wiki graph: `akashactl graph stats|obsidian|map` and `/akasha:graph` (added 2026-12-02 at Cheneral's request; [ADR-0015](decisions/0015-wiki-graph.md))
-- [ ] Run on the real vault and clear the findings
+- [ ] Run on the real vault and clear the findings (run and one fix verified 2026-12-12; clearing the rest still to do)
 
 ## Phase 6 · Packaging (estimate: 1 weekend)
 

@@ -11,9 +11,9 @@ Work only in a **copy** of the vault. Nothing here touches the original.
 
 ## Progress (updated 2026-12-12)
 
-Done on the Mac, 2026-12-06 to 07: setup on the vault copy, the inbox ingested (lecture decks converted with Keynote Creator Studio), the changed-page block in section 4, the brief staying out of an empty folder in section 5, and a first look at the graph.
+Done on the Mac, 2026-12-06 to 12: sections 0–8 (the map in section 8 skipped, see below).
 
-Next, in this order: section 6 (course summaries), section 3 (ask and save), the rest of section 4 (the undo checks), then the rest of section 5 (projects inside the vault), section 7 (lint) and section 9 (the installed plugin). Section 10 (phone capture) is set aside for now.
+Next: section 9 (the installed plugin), which needs the pull request merged into `main` first. Section 10 (phone capture) is set aside for now. Then real use: two weeks of daily project updates, a course review used for a test, and clearing the lint findings on the real vault.
 
 **Known issue, not blocking:** the Canvas map's link labels and topic names still don't scale with zoom, even with the CSS snippet from `/akasha:graph obsidian`. The map is a minor feature, so it's parked; use Obsidian's Graph view instead. Section 8 no longer checks the map.
 
@@ -65,7 +65,7 @@ cd ~/code/akasha && .venv/bin/python -m pytest -q
 claude plugin validate ~/code/akasha
 ```
 
-- [ ] pytest reports all tests passed (498 at the time of writing).
+- [x] pytest reports all tests passed (498 at the time of writing).
 
 `akashactl` is on Claude's PATH whenever the plugin is loaded, but not on your own terminal's. Add the clone's `bin/` folder to zsh's PATH, then open a new terminal:
 
@@ -79,8 +79,8 @@ Check it works:
 akashactl --version
 ```
 
-- [ ] `akashactl --version` prints `akashactl 0.1.0`.
-- [ ] `validate` ends with "Validation passed". The warnings about `CLAUDE.md` and the missing icon are expected.
+- [x] `akashactl --version` prints `akashactl 0.1.0`.
+- [x] `validate` ends with "Validation passed". The warnings about `CLAUDE.md` and the missing icon are expected.
 
 Copy the vault. Replace the first path with your vault's real path; quote it if it has spaces. `~/akasha-trial-vault` must not exist yet, or `cp` puts the copy inside it.
 
@@ -90,12 +90,12 @@ cp -R ~/Obsidian/MyVault ~/akasha-trial-vault
 
 Collect about 10 real sources and put them somewhere handy (not in the vault yet). Aim for a mix:
 
-- [ ] 3–4 web articles, saved as text or Markdown (for example with Obsidian Web Clipper, or copy-paste into a `.md` file)
-- [ ] 2–3 PDFs (a paper, lecture slides, a short book chapter)
-- [ ] 2–3 reel or post captions pasted into `.txt` files (the original problem)
-- [ ] 1 screenshot (`.png`/`.jpg`) of a carousel slide or infographic
-- [ ] At least two sources on the **same topic**, so ingest has to merge into an existing concept page
-- [ ] Optionally one link-only file (a `.url` or a `.txt` with just a URL), to see it reported as "fetch pending"
+- [x] 3–4 web articles, saved as text or Markdown (for example with Obsidian Web Clipper, or copy-paste into a `.md` file)
+- [x] 2–3 PDFs (a paper, lecture slides, a short book chapter)
+- [x] 2–3 reel or post captions pasted into `.txt` files (the original problem)
+- [x] 1 screenshot (`.png`/`.jpg`) of a carousel slide or infographic
+- [x] At least two sources on the **same topic**, so ingest has to merge into an existing concept page
+- [x] Optionally one link-only file (a `.url` or a `.txt` with just a URL), to see it reported as "fetch pending"
 
 ## 1. Setup (Phase 1's last item)
 
@@ -109,7 +109,7 @@ Claude asks permission the first time it runs `akashactl`. Allowing `akashactl` 
 
 - [x] Run `/akasha:setup`. Check the dry run's folder survey matches your vault.
 - [x] Pick your personal folders (coursework, honours research, personal: your call). Note which.
-- [ ] If the copy is in Google Drive or iCloud, check that setup warns and offers `--git-dir`. Note what you chose.
+- [x] If the copy is in Google Drive or iCloud, check that setup warns and offers `--git-dir`. Note what you chose.
 - [x] After applying, confirm in Obsidian that none of your notes moved or changed, and that `inbox/`, `wiki/index.md`, `wiki/log.md` and `wiki/hot.md` exist.
 
 ## 2. Ingest 10 sources (Phase 2's gate)
@@ -118,55 +118,55 @@ Copy the sources into the vault's `inbox/` (in Finder or the terminal), then in 
 
 - [x] Run `/akasha:ingest`. It captures them, lists what's pending, and asks which to do (3 per run by default).
 - [x] **Slide decks:** include your lecture decks (`.ppt`/`.pptx`). Capture converts them to PDF with Keynote; the first time, macOS asks whether Terminal (or Claude Code) may control Keynote: allow it. `akashactl pending` should show `pdf: …` and `text: …` for each deck, and the source page should have a "Figures and diagrams" section that matches the slides' diagrams.
-- [ ] For each source, read the dry run before saying yes (with `ingest_confirm` set to `updates` or `never`, read the dry run Claude prints instead). Check:
+- [x] For each source, read the dry run before saying yes (with `ingest_confirm` set to `updates` or `never`, read the dry run Claude prints instead). Check:
   - the source page's summary is faithful and the quotes really are in the source
   - concept and entity pages are worth having: not too many, not too trivial
   - the second source on a shared topic **updates** the existing concept page rather than creating a duplicate: its opening and "In depth" section grow, and the first source's bullets and quotes stay
-- [ ] Repeat `/akasha:ingest` until about 10 are done. Note roughly how long each source took and how many tokens or how much plan usage it seemed to use.
-- [ ] In Obsidian, open `wiki/index.md` and `wiki/hot.md`, and follow a few links from concept pages back to sources.
-- [ ] `inbox/` holds only files not yet ingested; the finished ones are in `ingested/`.
+- [x] Repeat `/akasha:ingest` until about 10 are done. Note roughly how long each source took and how many tokens or how much plan usage it seemed to use.
+- [x] In Obsidian, open `wiki/index.md` and `wiki/hot.md`, and follow a few links from concept pages back to sources.
+- [x] `inbox/` holds only files not yet ingested; the finished ones are in `ingested/`.
 
 ## 3. Ask and save
 
-- [ ] Ask 5 questions the vault **should** answer, for example "What did I save about X?" or "How do A and B relate?". Check that each answer cites the right pages and that the quotes support the claims.
-- [ ] Ask 1 question the vault **can't** answer. It should say so, and label any general knowledge as not from the vault.
-- [ ] Ask 1 question where two sources disagree, if you have one. It should flag it as contested.
-- [ ] Run `/akasha:save` on the best answer, then open the question page in Obsidian.
+- [x] Ask 5 questions the vault **should** answer, for example "What did I save about X?" or "How do A and B relate?". Check that each answer cites the right pages and that the quotes support the claims.
+- [x] Ask 1 question the vault **can't** answer. It should say so, and label any general knowledge as not from the vault.
+- [x] Ask 1 question where two sources disagree, if you have one. It should flag it as contested.
+- [x] Run `/akasha:save` on the best answer, then open the question page in Obsidian.
 
 ## 4. Safety checks (Phase 1's gate: blocks on a changed page, reverts cleanly)
 
 - [x] **Changed page blocks apply.** Start `/akasha:ingest` on a source that will update an existing concept page. When the dry run asks "apply?", edit that concept page in Obsidian and save it, then say yes. Expected: `plan rejected … base_hash mismatch`, and your edit survives.
-- [ ] **Undo refuses to discard your edit.** With that edit still in place, run `/akasha:undo`. Expected: the dry run refuses and names the page, and Claude stops to ask what to do.
-- [ ] **Undo reverts cleanly.** Revert your own edit (or commit it), then run `/akasha:undo 2`. Expected: it shows each step's dry run and asks first; the last two operations disappear from `wiki/`, `index.md` and `log.md`, and an undone ingest's file moves from `ingested/` back to `inbox/`. Re-ingest afterwards if you want them back.
-- [ ] **Personal untouched.** Run `git status` in the vault. Expected: nothing changed in your personal folders. Every Akasha commit (`git log --oneline`) is tagged `akasha:`.
+- [x] **Undo refuses to discard your edit.** With that edit still in place, run `/akasha:undo`. Expected: the dry run refuses and names the page, and Claude stops to ask what to do.
+- [x] **Undo reverts cleanly.** Revert your own edit (or commit it), then run `/akasha:undo 2`. Expected: it shows each step's dry run and asks first; the last two operations disappear from `wiki/`, `index.md` and `log.md`, and an undone ingest's file moves from `ingested/` back to `inbox/`. Re-ingest afterwards if you want them back.
+- [x] **Personal untouched.** Run `git status` in the vault. Expected: nothing changed in your personal folders. Every Akasha commit (`git log --oneline`) is tagged `akasha:`.
 
 ## 5. Projects and the session brief (Phase 3)
 
-- [ ] `/akasha:project new <name>` for 2–3 real projects, including Akasha itself. Each one shows a dry run, then creates `wiki/projects/<slug>.md`.
-- [ ] Log progress in plain words, for example "finished the setup trial for Akasha". It should become an update with a short dry run: the new log line, the next action, and `last_touched`.
-- [ ] Open `wiki/now.md` in Obsidian: active projects, most recent first, each with its next action.
-- [ ] **The brief reaches Claude.** Quit Claude Code and start it again in the vault. Ask "What am I working on? Answer without using tools." It should list your projects from the injected brief.
+- [x] `/akasha:project new <name>` for 2–3 real projects, including Akasha itself. Each one shows a dry run, then creates `wiki/projects/<slug>.md`.
+- [x] Log progress in plain words, for example "finished the setup trial for Akasha". It should become an update with a short dry run: the new log line, the next action, and `last_touched`.
+- [x] Open `wiki/now.md` in Obsidian: active projects, most recent first, each with its next action.
+- [x] **The brief reaches Claude.** Quit Claude Code and start it again in the vault. Ask "What am I working on? Answer without using tools." It should list your projects from the injected brief.
 - [x] **The brief stays out of other projects.** Start Claude Code in a folder that isn't a vault (for example an empty folder; `~/code/akasha` has its own docs, which Claude reads instead). It should know nothing about your projects.
-- [ ] `/akasha:brief` shows the brief on demand. `akashactl projects` lists projects, and flags any untouched for 14 days or more as `STALE`.
+- [x] `/akasha:brief` shows the brief on demand. `akashactl projects` lists projects, and flags any untouched for 14 days or more as `STALE`.
 
 ## 6. Course summaries (Phase 4)
 
-- [ ] `/akasha:course <code> <notes folder>` on one real course, for example `/akasha:course comp4800 Courses/COMP4800`. Read the dry run.
-- [ ] Open `wiki/courses/<code>/summary.md`: faithful to your notes, nothing invented, and links back to each note.
-- [ ] Open `review.md`. Questions should make you *produce* the answer, and each answer stays hidden until you click the callout.
-- [ ] Edit one of the course's notes, then run `akashactl course-status <code>`. Expected: `stale`, with that note listed as `changed`.
-- [ ] `/akasha:course <code>` again. Expected: only that note's sections change. Check with `git show --stat HEAD` and `git show HEAD`.
+- [x] `/akasha:course <code> <notes folder>` on one real course, for example `/akasha:course comp4800 Courses/COMP4800`. Read the dry run.
+- [x] Open `wiki/courses/<code>/summary.md`: faithful to your notes, nothing invented, and links back to each note.
+- [x] Open `review.md`. Questions should make you *produce* the answer, and each answer stays hidden until you click the callout.
+- [x] Edit one of the course's notes, then run `akashactl course-status <code>`. Expected: `stale`, with that note listed as `changed`.
+- [x] `/akasha:course <code>` again. Expected: only that note's sections change. Check with `git show --stat HEAD` and `git show HEAD`.
 
 ## 7. Lint and the reviewer (Phase 5)
 
-- [ ] `/akasha:lint 3`. Read the report: dead links, orphans, empty sections, queues. Do the findings make sense for your vault?
-- [ ] The reviewer checks 3 source pages against their originals. Are its findings real? Note any false alarms.
-- [ ] Approve one proposed fix (dry run, then yes). Run `akashactl lint` again; that finding should be gone.
+- [x] `/akasha:lint 3`. Read the report: dead links, orphans, empty sections, queues. Do the findings make sense for your vault?
+- [x] The reviewer checks 3 source pages against their originals. Are its findings real? Note any false alarms.
+- [x] Approve one proposed fix (dry run, then yes). Run `akashactl lint` again; that finding should be gone.
 
 ## 8. Wiki graph
 
-- [ ] `akashactl graph stats`: do the hubs and isolated pages match your sense of the wiki?
-- [ ] Close Obsidian's Graph view, then `/akasha:graph obsidian`. After the dry run and your yes, reopen Graph view. Note types should be coloured, your notes grey, and `index`/`log`/`hot`/`now` hidden. Your old settings are in `.obsidian/graph.json.akasha-backup`.
+- [x] `akashactl graph stats`: do the hubs and isolated pages match your sense of the wiki?
+- [x] Close Obsidian's Graph view, then `/akasha:graph obsidian`. After the dry run and your yes, reopen Graph view. Note types should be coloured, your notes grey, and `index`/`log`/`hot`/`now` hidden. Your old settings are in `.obsidian/graph.json.akasha-backup`.
 - Skip `/akasha:graph map` for now: the map's labels don't scale with zoom (see Progress). Optional if you're curious: it should draw concept and entity pages grouped by topic.
 
 ## 9. The installed plugin (Phase 6)

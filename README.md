@@ -4,7 +4,7 @@ A Claude Code plugin that turns an Obsidian vault into a personal assistant. Dro
 
 It follows the inbox → raw → wiki pattern from [claude-obsidian](https://github.com/AgriciDaniel/claude-obsidian) (MIT), rebuilt smaller so every part is understood and owned.
 
-> Status: **0.1.0: all seven phases built** on the development branch (not merged to `main` yet). The trials with real notes and a real phone are still to do; see [docs/trial-checklist.md](docs/trial-checklist.md) and [docs/phone-capture.md](docs/phone-capture.md).
+> Status: **0.1.0: all seven phases built** on the development branch (not merged to `main` yet). The Mac trial has passed sections 0–8 (setup to graph); the installed plugin, real phone capture and the real-use gates are still to do; see [docs/trial-checklist.md](docs/trial-checklist.md) and [docs/phone-capture.md](docs/phone-capture.md).
 
 The name comes from *akasha* (Sanskrit ākāśa, "aether" or "sky"), the root of the Akashic records: a complete record of everything ever thought or learned.
 
