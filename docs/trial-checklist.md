@@ -11,9 +11,9 @@ Work only in a **copy** of the vault. Nothing here touches the original.
 
 ## Progress (updated 2026-12-12)
 
-Done on the Mac, 2026-12-06 to 12: sections 0–8 (the map in section 8 skipped, see below).
+Done on the Mac, 2026-12-06 to 12: sections 0–9 (the map in section 8 skipped, see below), with the plugin installed from GitHub at `v0.1.0`.
 
-Next: section 9 (the installed plugin), which needs the pull request merged into `main` first. Section 10 (phone capture) is set aside for now. Then real use: two weeks of daily project updates, a course review used for a test, and clearing the lint findings on the real vault.
+Next: section 10 (phone capture) is set aside for now. Then real use: two weeks of daily project updates, a course review used for a test, and clearing the lint findings on the real vault.
 
 **Known issue, not blocking:** the Canvas map's link labels and topic names still don't scale with zoom, even with the CSS snippet from `/akasha:graph obsidian`. The map is a minor feature, so it's parked; use Obsidian's Graph view instead. Section 8 no longer checks the map.
 
@@ -171,7 +171,7 @@ Copy the sources into the vault's `inbox/` (in Finder or the terminal), then in 
 
 ## 9. The installed plugin (Phase 6)
 
-This needs the pull request merged into `main`. Quit any session started with `--plugin-dir` first; loading both copies at once gives duplicate commands.
+Installs from `main` (merged and tagged `v0.1.0` on 2026-12-12). Quit any session started with `--plugin-dir` first; loading both copies at once gives duplicate commands.
 
 ```bash
 claude plugin marketplace add SC1432/Akasha
@@ -181,9 +181,9 @@ claude plugin marketplace add SC1432/Akasha
 claude plugin install akasha@akasha
 ```
 
-- [ ] `claude plugin list` shows `akasha@akasha` enabled, at version 0.1.0.
-- [ ] Start Claude Code in the vault without `--plugin-dir`. The brief appears, and `/akasha:` lists 10 skills.
-- [ ] `akashactl --version` works from Claude's Bash tool. Ask Claude to run it.
+- [x] `claude plugin list` shows `akasha@akasha` enabled, at version 0.1.0.
+- [x] Start Claude Code in the vault without `--plugin-dir`. The brief appears, and `/akasha:` lists 10 skills.
+- [x] `akashactl --version` works from Claude's Bash tool. Ask Claude to run it.
 
 ## 10. Phone capture and digests (Phase 7)
 

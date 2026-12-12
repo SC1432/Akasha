@@ -67,7 +67,8 @@ flowchart TB
 ## Phase 6 · Packaging (estimate: 1 weekend)
 
 - [x] `.claude-plugin/marketplace.json`, README with install and command reference, `LICENSE` (MIT), version 0.1.0 ([ADR-0013](decisions/0013-packaging.md))
-- [ ] Tag `v0.1.0` on `main` after the development branch is merged (merged 2026-12-12 as `5dce8ed`; the tag must be pushed from the Mac, the cloud session can't push tags)
+- [x] Tag `v0.1.0` on `main` after the development branch is merged (merged 2026-12-12 as `5dce8ed`, tagged from the Mac; the cloud session can't push tags)
+- [x] Installed from GitHub on the Mac without `--plugin-dir`: trial section 9 passed 2026-12-12
 - [x] One-line skill descriptions; `setup` and `lint` user-invoked only (also `ingest`, `save`, `course`; enforced by a test)
 - [x] Install from GitHub on a second machine or a fresh user account (fresh `HOME` in the cloud container, 2026-12-02: marketplace add from the private repo, install, then the installed `akashactl` ran `init` and `brief`)
 
