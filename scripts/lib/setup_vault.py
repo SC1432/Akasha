@@ -15,6 +15,7 @@ from pathlib import Path, PurePosixPath
 from . import gitops
 from .apply import INDEX, INDEX_NOTE, LOG
 from .hot import HOT, HOT_NOTE
+from .projects import NOW, NOW_NOTE
 from .vault import CONFIG, write_atomic
 
 __all__ = ["InitError", "InitPlan", "plan_init", "run_init", "DEFAULT_RAW_GIT_MAX_MB"]
@@ -158,7 +159,7 @@ def plan_init(root: Path | str, personal: list[str] | None = None,
     if errors:
         raise InitError(errors)
 
-    config = {"version": 1, "personal": clean_personal, "raw_git_max_mb": raw_git_max_mb}
+    config = {"version": 1, "personal": clean_personal, "raw_git_max_mb": raw_git_max_mb, "ingest_confirm": "always"}
     plan = InitPlan(root=root, exists=exists, is_repo=is_repo, obsidian=(root / ".obsidian").is_dir(), config=config,
                     git_dir=git_dir, synced=any(m in root.as_posix() + "/" for m in SYNCED_MARKERS))
     if exists:
@@ -172,6 +173,7 @@ def plan_init(root: Path | str, personal: list[str] | None = None,
         INDEX: f"# Index\n\n{INDEX_NOTE}\n",
         LOG: "# Log\n",
         HOT: f"# Hot\n\n{HOT_NOTE}\n\nNothing yet: capture something into inbox/ and run /akasha:ingest.\n",
+        NOW: f"# Now\n\n{NOW_NOTE}\n\nNo projects yet: start one with /akasha:project new.\n",
         CONFIG: json.dumps(config, indent=2) + "\n",
     }
     if (root / INBOX_KEEP).exists():

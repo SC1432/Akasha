@@ -13,9 +13,12 @@ from pathlib import Path
 
 from . import gitops
 
-__all__ = ["VaultError", "Vault", "open_vault", "write_atomic", "write_lock", "LOCK"]
+__all__ = ["VaultError", "Vault", "open_vault", "write_atomic", "write_lock", "LOCK", "CONFIRM_MODES"]
 
 CONFIG = "akasha.json"
+# When /akasha:ingest asks before applying a plan that passed its dry run (ADR-0018):
+# always; only when it changes existing pages; never (undo takes it back).
+CONFIRM_MODES = ("always", "updates", "never")
 LOCK = ".akasha/lock"
 
 
@@ -37,6 +40,10 @@ class Vault:
         """Raw files larger than this are kept out of git (None: no limit)."""
         limit = self.config.get("raw_git_max_mb")
         return None if limit is None else int(limit * 1024 * 1024)
+
+    @property
+    def ingest_confirm(self) -> str:
+        return self.config.get("ingest_confirm") or "always"
 
     def path(self, rel: str) -> Path:
         return self.root / rel
@@ -61,6 +68,9 @@ def open_vault(root: Path | str) -> Vault:
     limit = config.get("raw_git_max_mb")
     if limit is not None and (isinstance(limit, bool) or not isinstance(limit, (int, float)) or limit <= 0):
         raise VaultError(f"{config_path}: \"raw_git_max_mb\" must be a positive number or null")
+    confirm = config.get("ingest_confirm")
+    if confirm is not None and confirm not in CONFIRM_MODES:
+        raise VaultError(f"{config_path}: \"ingest_confirm\" must be one of {', '.join(CONFIRM_MODES)}")
     dotgit = root / ".git"
     if dotgit.is_file():
         pointer = dotgit.read_text(encoding="utf-8", errors="replace").strip()

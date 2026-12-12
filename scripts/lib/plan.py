@@ -117,6 +117,7 @@ def validate_plan(data: dict, vault: Vault, note_schema: dict) -> Plan:
     if not errors:
         errors.extend(_check_links(changes, vault))
         errors.extend(_check_sources(changes, vault))
+        errors.extend(_check_courses(changes, vault))
     if errors:
         raise PlanError(errors)
     return Plan(operation=operation, log=log, pages=changes)
@@ -283,14 +284,54 @@ def _check_sources(changes: list[PageChange], vault: Vault) -> list[str]:
     return errors
 
 
+def _check_courses(changes: list[PageChange], vault: Vault) -> list[str]:
+    """Course pages are summary.md or review.md, name a real notes folder, and list in built_from
+    exactly the current version ("path#hash12") of each note they were built from."""
+    from .courses import BUILT_FROM_RE, COURSE_PAGES, note_hash
+
+    errors = []
+    for change in changes:
+        meta, _ = frontmatter.parse(change.content)
+        if meta.get("type") != "course":
+            continue
+        name = PurePosixPath(change.path).name
+        if name not in COURSE_PAGES:
+            errors.append(f"{change.path}: course pages are named {' or '.join(COURSE_PAGES)}")
+        notes = str(meta.get("notes", "")).strip("/")
+        notes_path = PurePosixPath(notes)
+        if not notes or notes_path.is_absolute() or ".." in notes_path.parts or not (vault.root / notes).is_dir():
+            errors.append(f"{change.path}: notes folder {notes!r} is not a folder in the vault")
+            continue
+        entries = meta.get("built_from") or []
+        if not entries:
+            errors.append(f"{change.path}: built_from is empty; list the notes this page was built from")
+        for entry in entries:
+            m = BUILT_FROM_RE.fullmatch(str(entry))
+            if not m:
+                errors.append(f"{change.path}: built_from entry {entry!r} must look like 'path#<12 hex>'")
+                continue
+            note = vault.root / m["path"]
+            if not m["path"].startswith(notes + "/") or not note.is_file():
+                errors.append(f"{change.path}: built_from note {m['path']!r} is not a file in {notes}/")
+            elif note_hash(note) != m["hash"]:
+                errors.append(f"{change.path}: built_from {m['path']!r} has changed since #{m['hash']}; "
+                              "re-read it and use the current hash from `akashactl course-status`")
+    return errors
+
+
 def _normalise(text: str) -> str:
     return " ".join(text.replace("\u201c", '"').replace("\u201d", '"').replace("\u2019", "'").split())
 
 
 def _check_quotes(change: PageChange, entry: dict, vault: Vault) -> list[str]:
-    """Every '> "quote"' on a source page must appear verbatim (ignoring whitespace) in its raw text file."""
-    if entry.get("kind") not in QUOTE_CHECKED_KINDS:
+    """Every '> "quote"' on a source page must appear verbatim (ignoring whitespace) in its raw text file,
+    or in the text `akashactl extract` made from it (slides, documents, EPUBs)."""
+    source = entry["file"] if entry.get("kind") in QUOTE_CHECKED_KINDS else None
+    if str(entry.get("text", "")).endswith(".txt"):
+        source = entry["text"]
+    if source is None:
         return []
+    entry = {**entry, "file": source}
     try:
         raw_text = _normalise((vault.root / entry["file"]).read_bytes().decode("utf-8", errors="replace"))
     except OSError:

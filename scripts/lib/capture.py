@@ -1,6 +1,7 @@
 """inbox/ -> .raw/: hash each file, copy it create-only as .raw/<sha256><ext>, record it in the manifest.
 
-The inbox is never modified. .raw/<hash> files are only ever created, never changed.
+Capture itself never changes the inbox; afterwards tidy.py moves files that are fully ingested to
+ingested/ (ADR-0019). .raw/<hash> files are only ever created, never changed.
 Two bookkeeping files in .raw/ are rewritten (atomically): manifest.json, and .gitignore, which
 lists raw files larger than akasha.json's raw_git_max_mb so git does not store them.
 """
@@ -26,6 +27,7 @@ RAW = ".raw"
 MANIFEST = f"{RAW}/manifest.json"
 RAW_GITIGNORE = f"{RAW}/.gitignore"
 URL_RE = re.compile(r"https?://\S+")
+ORIGIN_RE = re.compile(rb"\A<!-- akasha-origin: (https?://\S+?)(?: link=([0-9a-f]{64}))? -->")
 LINK_TEXT_MAX = 4096  # a "link file" is a tiny text file holding one URL
 
 KINDS = {
@@ -36,6 +38,9 @@ KINDS = {
     ".mp3": "audio", ".m4a": "audio", ".wav": "audio", ".ogg": "audio",
     ".mp4": "video", ".mov": "video", ".webm": "video",
     ".url": "link", ".webloc": "link",
+    ".pptx": "slides", ".ppt": "slides", ".pps": "slides", ".odp": "slides", ".key": "slides",
+    ".docx": "document", ".doc": "document", ".rtf": "document", ".odt": "document", ".pages": "document",
+    ".xlsx": "spreadsheet", ".xls": "spreadsheet",
 }
 
 
@@ -49,9 +54,27 @@ class CaptureResult:
     duplicates: list[tuple[str, str]] = field(default_factory=list)  # (inbox path, hash)
     skipped: list[tuple[str, str]] = field(default_factory=list)  # (inbox path, reason)
     commit: str | None = None
+    extract: object | None = None  # extract.ExtractResult for slides, documents and EPUBs (own commit)
+    superseded: list[tuple[dict, dict]] = field(default_factory=list)  # (old entry, new entry) linked by name
+    tidy: object | None = None  # tidy.TidyResult: finished inbox files moved to ingested/
 
 
-def capture(vault: Vault, dry_run: bool = False, today: datetime.date | None = None) -> CaptureResult:
+def capture(vault: Vault, dry_run: bool = False, today: datetime.date | None = None,
+            extract: bool = True) -> CaptureResult:
+    """Capture new inbox files, then make readable text for any captured slides, documents or EPUBs
+    that don't have it yet (new or from earlier captures), so ingest never has to ask for it."""
+    result = _capture_files(vault, dry_run, today)
+    if extract:
+        from .extract import extract_pending  # late import: extract -> fetch -> capture
+
+        result.extract = extract_pending(vault, dry_run=dry_run)
+    from .tidy import tidy  # late import: tidy -> pages -> plan
+
+    result.tidy = tidy(vault, dry_run=dry_run)
+    return result
+
+
+def _capture_files(vault: Vault, dry_run: bool = False, today: datetime.date | None = None) -> CaptureResult:
     inbox = vault.path(INBOX)
     raw = vault.path(RAW)
     result = CaptureResult()
@@ -107,9 +130,18 @@ def capture(vault: Vault, dry_run: bool = False, today: datetime.date | None = N
         url = _link_target(ext, data)
         if url:
             entry.update(kind="link", origin=url, fetch="pending")
+        origin = ORIGIN_RE.match(data)
+        if origin:  # text written by `akashactl fetch`
+            entry["origin"] = origin.group(1).decode()
+            if origin.group(2):
+                entry["fetched_from"] = origin.group(2).decode()
         pending[digest] = (dest, entry)
         result.new.append(entry)
 
+    from .supersede import auto_links
+
+    for old, new in auto_links(manifest["files"], [e for _, e in pending.values()]):
+        result.superseded.append((manifest["files"][old], pending[new][1]))
     if dry_run or not pending:
         return result
 
@@ -131,12 +163,18 @@ def _write(vault: Vault, raw: Path, pending: dict, manifest: dict, result: Captu
             if hashlib.sha256(dest.read_bytes()).hexdigest() != digest:
                 dest.unlink()
                 raise CaptureError(f"{entry['inbox_path']} changed while being captured; run capture again")
+        link = manifest["files"].get(entry.get("fetched_from", ""))
+        if link is not None and link.get("fetch") == "pending":
+            link.update(fetch="done", fetched_as=digest)
         if limit is not None and entry["size"] > limit:
             entry["in_git"] = False
             untracked.append("/" + Path(entry["file"]).name)
         else:
             written.append(entry["file"])
         manifest["files"][digest] = entry
+    for old, new in result.superseded:  # an export replacing an unreadable original with the same name
+        old["superseded_by"] = new["hash"]
+        new["replaces"] = old["hash"]
     write_atomic(vault.path(MANIFEST), (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode())
     if untracked:
         ignore = vault.path(RAW_GITIGNORE)

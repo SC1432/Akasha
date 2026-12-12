@@ -25,6 +25,10 @@ kind: {{kind}}
 - {{point}}
   > "{{verbatim quote from the source}}"
 
+## Figures and diagrams
+
+- {{where, e.g. Slide 4}}: {{what the figure shows and the point it makes}}
+
 ## Concepts
 
 - [[{{concept-slug}}]]: {{how this source relates to the concept}}

@@ -1,0 +1,16 @@
+{
+  "description": "Akasha session brief: active projects, waiting sources and recent work, injected at session start in Akasha vaults only.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/akashactl\" brief --hook",
+            "timeout": 20
+          }
+        ]
+      }
+    ]
+  }
+}

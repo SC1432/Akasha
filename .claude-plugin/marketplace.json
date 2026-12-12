@@ -1,0 +1,17 @@
+{
+  "name": "akasha",
+  "owner": {
+    "name": "Cheneral",
+    "url": "https://github.com/SC1432"
+  },
+  "description": "Akasha: a Claude Code plugin that turns an Obsidian vault into a personal assistant.",
+  "plugins": [
+    {
+      "name": "akasha",
+      "source": "./",
+      "description": "Captured sources become a linked wiki; projects, course review and a session brief, all through dry-run plans and git-backed undo.",
+      "category": "productivity",
+      "tags": ["obsidian", "knowledge-base", "study"]
+    }
+  ]
+}
