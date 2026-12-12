@@ -88,6 +88,7 @@ Changes made from what the Mac trial turned up, all on the development branch:
 - [x] Finished inbox files move to `ingested/` ([ADR-0019](decisions/0019-ingested-folder.md))
 - [x] Concept pages grow with each source; `akashactl concepts`; lint flags thin and look-alike pages ([ADR-0020](decisions/0020-concepts-grow.md))
 - [x] `/akasha:undo`
-- [x] Canvas map as topics, labels readable at any zoom ([ADR-0021](decisions/0021-topic-map.md))
+- [x] Canvas map as topics ([ADR-0021](decisions/0021-topic-map.md))
+- [ ] Known issue, parked 2026-12-12: map labels still don't scale with zoom in real Obsidian despite the CSS snippet (minor feature; fix only if the map is wanted)
 - [ ] Optional: let `/akasha:course` draw on a course's ingested sources (decks), not only notes (offered, not asked for yet)
 - [ ] Optional: a pass that re-reads the sources behind thin concept pages to fill them out (offered, not asked for yet)
