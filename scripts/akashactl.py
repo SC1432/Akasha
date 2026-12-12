@@ -793,6 +793,9 @@ def cmd_graph(args: argparse.Namespace) -> int:
     except (vault_mod.VaultError, gitops.GitError, OSError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
+    if commit is None:
+        print("already up to date: the map matches the last commit, so nothing was committed")
+        return 0
     print(f"commit {commit[:12]}. Open wiki/map.canvas in Obsidian; `akashactl undo` removes it.")
     return 0
 
