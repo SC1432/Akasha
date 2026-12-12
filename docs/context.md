@@ -89,7 +89,7 @@ The schema is `schema/note-types.toml`, read with `tomllib`. Frontmatter goes th
 - Which existing vault folders count as `personal/` (coursework, honours research, personal items are candidates).
 - Host decided 2026-12-02: Mac only, launchd; scheduled jobs deterministic (no `claude -p`, no API key). Still open: vault sync (Obsidian Sync vs git + Syncthing vs Google Drive). Cheneral is considering keeping the vault in Google Drive. Sync or backup must cover `.raw/` files over `raw_git_max_mb`, which git does not store (ADR-0006). With the git history outside a synced vault, only the computer holding the history can write to the vault (ADR-0007).
 
-- **Trial on the Mac (2026-12-06 to 12), in progress.** Sections 0–9 of `docs/trial-checklist.md` done (Cheneral, 2026-12-12): setup, ingest of the inbox including lecture decks via Keynote Creator Studio, ask and save, the safety and undo checks, projects and the brief, a course summary with refresh, lint and the reviewer, graph stats and colours, and the plugin installed from GitHub (`akasha@akasha` 0.1.0). The Canvas map was skipped: its labels don't scale with zoom in real Obsidian, parked as a minor feature. Trial-driven changes: ADR-0016 to 0021 and `/akasha:undo`. Not yet done: phone capture (set aside), and the real-use gates (two weeks of daily use, a course review used for a test, lint findings cleared).
+- **Trial on the Mac (2026-12-06 to 12), in progress.** Sections 0–9 of `docs/trial-checklist.md` done (Cheneral, 2026-12-12): setup, ingest of the inbox including lecture decks via Keynote Creator Studio, ask and save, the safety and undo checks, projects and the brief, a course summary with refresh, lint and the reviewer, graph stats and colours, and the plugin installed from GitHub (`akasha@akasha` 0.1.0). The Canvas map was skipped: its labels don't scale with zoom in real Obsidian, parked as a minor feature. Trial-driven changes: ADR-0016 to 0021 and `/akasha:undo`. Skipped for now (2026-12-12): phone capture (section 10). Not yet done: and the real-use gates (two weeks of daily use, a course review used for a test, lint findings cleared).
 
 ## Next steps
 
@@ -100,7 +100,7 @@ The schema is `schema/note-types.toml`, read with `tomllib`. Frontmatter goes th
    - project pages for current projects, then two weeks of daily use;
    - a course summary used to prepare for one test;
    - lint run on the real vault and its findings cleared;
-   - phone capture set up with `docs/phone-capture.md`, then a real reel sent from the phone ingested.
+   - phone capture set up with `docs/phone-capture.md`, then a real reel sent from the phone ingested (skipped for now, 2026-12-12; don't bring it up until Cheneral does).
 
    Untested until then: real Telegram, YouTube and Instagram fetches, Whisper, and launchd.
 4. End the session per `CLAUDE.md`: devlog entry, tick roadmap, commit and push.

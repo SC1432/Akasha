@@ -3,7 +3,7 @@
 Every feature, tested by hand on real notes, in three sittings:
 - **Sitting 1 (1–2 h), sections 0–4:** setup, ingest, ask, and the safety checks. This closes the Phase 1 and Phase 2 gates.
 - **Sitting 2 (about 1 h), sections 5–9:** projects and the session brief, courses, lint, the graph, and the installed plugin.
-- **Sitting 3 (about 1 h), section 10:** phone capture and the digests.
+- **Sitting 3 (about 1 h), section 10:** phone capture and the digests (skipped for now).
 
 After that comes real use: two weeks of daily project updates, and one course review used for a test.
 
@@ -13,7 +13,9 @@ Work only in a **copy** of the vault. Nothing here touches the original.
 
 Done on the Mac, 2026-12-06 to 12: sections 0–9 (the map in section 8 skipped, see below), with the plugin installed from GitHub at `v0.1.0`.
 
-Next: section 10 (phone capture) is set aside for now. Then real use: two weeks of daily project updates, a course review used for a test, and clearing the lint findings on the real vault.
+Skipped for now (Cheneral, 2026-12-12): section 10, phone capture and the digests. Come back to it when phone capture is wanted.
+
+Next is real use: two weeks of daily project updates, a course review used for a test, and clearing the lint findings on the real vault.
 
 **Known issue, not blocking:** the Canvas map's link labels and topic names still don't scale with zoom, even with the CSS snippet from `/akasha:graph obsidian`. The map is a minor feature, so it's parked; use Obsidian's Graph view instead. Section 8 no longer checks the map.
 
